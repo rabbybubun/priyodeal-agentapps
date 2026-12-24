@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 
@@ -66,32 +66,8 @@ class _OutletManagementScreenState extends State<OutletManagementScreen> {
     );
 
     if (saved != true || !mounted) return;
-    final newName = nameCtrl.text.trim();
-    final newLoc = locCtrl.text.trim().isEmpty ? 'ঢাকা' : locCtrl.text.trim();
-
-    setState(() {
-      if (isEdit && existing != null) {
-        final wasActive = PartnerFinanceService.activeOutletName == existing.name;
-        PartnerFinanceService.outlets[editIndex] = ShopOutlet(
-          id: existing.id,
-          name: newName,
-          location: newLoc,
-          salesTotal: existing.salesTotal,
-        );
-        if (wasActive) PartnerFinanceService.activeOutletName = newName;
-      } else {
-        PartnerFinanceService.outlets.add(
-          ShopOutlet(
-            id: 'out_${DateTime.now().millisecondsSinceEpoch}',
-            name: newName,
-            location: newLoc,
-            salesTotal: 0,
-          ),
-        );
-        PartnerFinanceService.activeOutletName = newName;
-      }
-    });
-    await PartnerFinanceService.save();
+    // No outlet endpoint in API contract — do not fake-save.
+    ApiService.showNotice(ApiPendingException().message);
   }
 
   @override
@@ -125,18 +101,8 @@ class _OutletManagementScreenState extends State<OutletManagementScreen> {
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
-              onTap: () async {
-                setState(() => PartnerFinanceService.activeOutletName = outlet.name);
-                await PartnerFinanceService.save();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('সক্রিয় শাখা পরিবর্তন হয়েছে: ${outlet.name}'),
-                      backgroundColor: PartnerTheme.primaryEmerald,
-                    ),
-                  );
-                }
-              },
+              onTap: () =>
+                  ApiService.showNotice(ApiPendingException().message),
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Row(

@@ -77,7 +77,7 @@ class _AccountHistoryScreenState extends State<AccountHistoryScreen> {
         content: Text(
           isExcel
               ? '$_screenTitle ($_activePeriodLabel) — Excel (.csv) ফাইল ডাউনলোডের জন্য প্রস্তুত!'
-              : '$_screenTitle ($_activePeriodLabel) — PDF রিপোর্ট ডাউনলোড হয়েছে!',
+              : 'PDF রিপোর্টের API এখনো আসেনি (API pending)',
         ),
         backgroundColor: isExcel ? PartnerTheme.primaryEmerald : PartnerTheme.primaryBlue,
       ),

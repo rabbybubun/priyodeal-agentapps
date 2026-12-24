@@ -325,13 +325,7 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     );
 
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('খরচ সফলভাবে আপডেট হয়েছে!'),
-        backgroundColor: PartnerTheme.primaryEmerald,
-      ),
-    );
-    Navigator.pop(context, true);
+    setState(() => _saving = false);
   }
 
   Future<void> _confirmDelete() async {
@@ -356,14 +350,6 @@ class _EditExpenseScreenState extends State<EditExpenseScreen> {
     );
     if (ok != true) return;
     await PartnerFinanceService.deleteExpenseTransaction(widget.transaction.id);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('খরচ মুছে ফেলা হয়েছে এবং ব্যালেন্স সমন্বয় হয়েছে!'),
-        backgroundColor: PartnerTheme.dangerRose,
-      ),
-    );
-    Navigator.pop(context, true);
   }
 
   @override

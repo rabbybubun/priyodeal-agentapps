@@ -137,11 +137,7 @@ class _AddTransferScreenState extends State<AddTransferScreen> {
       note: _noteCtrl.text.trim(),
       timestamp: _selectedDate,
     );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${PartnerFinanceService.formatTaka(amt)} সফলভাবে ট্রান্সফার হয়েছে!')),
-    );
-    Navigator.pop(context, true);
+    // transferFunds shows API-pending notice; nothing was saved.
   }
 
   @override

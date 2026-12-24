@@ -109,9 +109,10 @@ class _PartyHistoryScreenState extends State<PartyHistoryScreen> {
         ? (rawNote.isEmpty ? 'রসিদ ছবি সংযুক্ত' : '$rawNote (ছবি সংযুক্ত)')
         : rawNote;
 
+    var ok = true;
     if (!_isSupplier) {
       if (dilamAmt > 0) {
-        await PartnerFinanceService.recordPartyNewCredit(
+        ok = await PartnerFinanceService.recordPartyNewCredit(
           partyId: widget.party.id,
           amount: dilamAmt,
           isSupplierCredit: false,
@@ -120,7 +121,7 @@ class _PartyHistoryScreenState extends State<PartyHistoryScreen> {
         );
       }
       if (pelamAmt > 0) {
-        await PartnerFinanceService.recordDuePayment(
+        ok = await PartnerFinanceService.recordDuePayment(
           partyId: widget.party.id,
           amount: pelamAmt,
           isSupplierPayment: false,
@@ -132,7 +133,7 @@ class _PartyHistoryScreenState extends State<PartyHistoryScreen> {
     } else {
       // Supplier: দিলাম = পরিশোধ, পেলাম = মাল/বাকি নিলাম
       if (dilamAmt > 0) {
-        await PartnerFinanceService.recordDuePayment(
+        ok = await PartnerFinanceService.recordDuePayment(
           partyId: widget.party.id,
           amount: dilamAmt,
           isSupplierPayment: true,
@@ -142,7 +143,7 @@ class _PartyHistoryScreenState extends State<PartyHistoryScreen> {
         );
       }
       if (pelamAmt > 0) {
-        await PartnerFinanceService.recordPartyNewCredit(
+        ok = await PartnerFinanceService.recordPartyNewCredit(
           partyId: widget.party.id,
           amount: pelamAmt,
           isSupplierCredit: true,
@@ -152,15 +153,14 @@ class _PartyHistoryScreenState extends State<PartyHistoryScreen> {
       }
     }
 
-    if (!mounted) return;
+    if (!mounted || !ok) return;
     _dilamCtrl.clear();
     _pelamCtrl.clear();
     _noteCtrl.clear();
-    final smsInfo = _sendTallyMessage ? ' এবং মেসেজ পাঠানো হয়েছে' : '';
     setState(() => _hasPhotoReceipt = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${widget.party.name}-এর হিসাব নিশ্চিত হয়েছে$smsInfo!'),
+        content: Text('${widget.party.name}-এর হিসাব নিশ্চিত হয়েছে!'),
         backgroundColor: PartnerTheme.primaryEmerald,
       ),
     );
@@ -398,7 +398,7 @@ class _PartyHistoryScreenState extends State<PartyHistoryScreen> {
             onSelected: (v) {
               if (v == 'sms') {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('${widget.party.name}-কে ${PartnerFinanceService.formatTaka(absDue)} তাগাদা SMS পাঠানো হয়েছে!')),
+                  SnackBar(content: Text('SMS পাঠানোর API এখনো আসেনি (API pending)')),
                 );
               } else if (v == 'report') {
                 _openReportSheet();

@@ -160,7 +160,7 @@ class _DenaPawnaScreenState extends State<DenaPawnaScreen> with SingleTickerProv
                   ElevatedButton.icon(
                     onPressed: () {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('${PartnerFinanceService.toBn(_selectedIds.length)} জন ক্রেতাকে একসাথে তাগাদা SMS পাঠানো হয়েছে!')),
+                        SnackBar(content: Text('SMS পাঠানোর API এখনো আসেনি (API pending)')),
                       );
                     },
                     icon: const Icon(Icons.send_rounded, size: 16),
@@ -303,7 +303,7 @@ class _DenaPawnaScreenState extends State<DenaPawnaScreen> with SingleTickerProv
                             InkWell(
                               onTap: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('${p.name}-কে বিকাশ পেমেন্ট লিংকসহ তাগাদা SMS পাঠানো হয়েছে!')),
+                                  SnackBar(content: Text('SMS পাঠানোর API এখনো আসেনি (API pending)')),
                                 );
                               },
                               child: Container(
@@ -613,16 +613,11 @@ class _AddMemberScreenState extends State<AddMemberScreen> {
           avatarPath: _avatarPath,
         );
       } else {
-        PartnerFinanceService.staffMembers.add(
-          StaffMember(
-            id: 'st_${DateTime.now().millisecondsSinceEpoch}',
-            name: rawName,
-            role: _empRole,
-            permissionsSummary: metaParts.join(' • '),
-            avatarPath: _avatarPath,
-          ),
+        await PartnerFinanceService.addStaffMember(
+          name: rawName,
+          role: _empRole,
+          permissionsSummary: metaParts.join(' • '),
         );
-        await PartnerFinanceService.save();
       }
     } else if (_type == 'supplier') {
       final displayName = company.isNotEmpty && rawName.isNotEmpty
@@ -957,7 +952,7 @@ class _EmployeePaymentScreenState extends State<EmployeePaymentScreen> {
 
     setState(() => _saving = true);
     final note = _noteCtrl.text.trim();
-    await PartnerFinanceService.addExpense(
+    final ok = await PartnerFinanceService.addExpense(
       title: '${widget.employee.name} (বেতন/পেমেন্ট)',
       amount: amt,
       accountType: _accType,
@@ -965,6 +960,10 @@ class _EmployeePaymentScreenState extends State<EmployeePaymentScreen> {
     );
 
     if (!mounted) return;
+    if (!ok) {
+      setState(() => _saving = false);
+      return;
+    }
     _amtCtrl.clear();
     _noteCtrl.clear();
     setState(() => _saving = false);

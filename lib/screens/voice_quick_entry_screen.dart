@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 
@@ -150,34 +151,21 @@ class _VoiceQuickEntryScreenState extends State<VoiceQuickEntryScreen> {
     final title = _partyOrTitleCtrl.text.trim().isEmpty
         ? (_entryType == 'expense' ? 'দোকান খরচ' : 'দ্রুত এন্ট্রি')
         : _partyOrTitleCtrl.text.trim();
-    final payMethodLabel = _accountType == 'mfs'
-        ? 'বিকাশ'
-        : _accountType == 'bank'
-            ? 'ব্যাংক'
-            : 'ক্যাশ';
 
+    bool ok = true;
     if (_entryType == 'sale') {
-      await PartnerFinanceService.addSale(
-        customerName: title,
-        customerPhone: '017XXXXXXXX',
-        items: [],
-        subtotal: amt,
-        total: amt,
-        paidAmount: amt,
-        dueAmount: 0,
-        paymentMethod: payMethodLabel,
+      // Amount-only quick sale -> cashbook income (orders need items).
+      ok = await PartnerFinanceService.addAccountEntry(
+        accountType: _accountType,
+        title: '$title (বিক্রয়)',
+        amount: amt,
+        isDeposit: true,
+        note: 'ভয়েস ও দ্রুত বিক্রি',
       );
     } else if (_entryType == 'credit') {
-      await PartnerFinanceService.addSale(
-        customerName: title,
-        customerPhone: '017XXXXXXXX',
-        items: [],
-        subtotal: amt,
-        total: amt,
-        paidAmount: 0,
-        dueAmount: amt,
-        paymentMethod: payMethodLabel,
-      );
+      // Credit/due ledger has no API endpoint yet.
+      ApiService.showNotice(ApiPendingException().message);
+      return;
     } else if (_entryType == 'collection') {
       final matchedParty = PartnerFinanceService.parties.where(
         (p) => p.name.contains(title) || title.contains(p.name),
@@ -190,19 +178,16 @@ class _VoiceQuickEntryScreenState extends State<VoiceQuickEntryScreen> {
           note: 'ভয়েস ও দ্রুত আদায়',
         );
       } else {
-        await PartnerFinanceService.addSale(
-          customerName: '$title (আদায়)',
-          customerPhone: '017XXXXXXXX',
-          items: [],
-          subtotal: amt,
-          total: amt,
-          paidAmount: amt,
-          dueAmount: 0,
-          paymentMethod: payMethodLabel,
+        ok = await PartnerFinanceService.addAccountEntry(
+          accountType: _accountType,
+          title: '$title (আদায়)',
+          amount: amt,
+          isDeposit: true,
+          note: 'ভয়েস ও দ্রুত আদায়',
         );
       }
     } else {
-      await PartnerFinanceService.addExpense(
+      ok = await PartnerFinanceService.addExpense(
         title: title,
         amount: amt,
         accountType: _accountType,
@@ -210,7 +195,7 @@ class _VoiceQuickEntryScreenState extends State<VoiceQuickEntryScreen> {
       );
     }
 
-    if (!mounted) return;
+    if (!mounted || !ok) return;
     _voiceTextCtrl.clear();
     _partyOrTitleCtrl.clear();
     _amountCtrl.clear();

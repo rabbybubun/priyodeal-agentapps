@@ -165,7 +165,7 @@ class _PosTabScreenState extends State<PosTabScreen> {
       widget.onSaleCompleted();
       if (sentSms) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${inv.customerName} (${inv.customerPhone})-কে রসিদ SMS পাঠানো হয়েছে!')),
+          SnackBar(content: Text('SMS পাঠানোর API এখনো আসেনি (API pending)')),
         );
       }
       _showInvoiceReceipt(inv, customerAddress: addr);

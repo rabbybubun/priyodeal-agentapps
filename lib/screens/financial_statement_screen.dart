@@ -80,102 +80,40 @@ class _FinancialStatementScreenState extends State<FinancialStatementScreen> {
   }
 
   _MonthlySnapshot _buildSnapshot(int offset) {
-    final currentIncome = PartnerFinanceService.monthlyIncome;
-    final currentSales = PartnerFinanceService.monthlySales;
-    final currentExpenses = PartnerFinanceService.monthlyExpenses;
-    final currentDrawings = PartnerFinanceService.transactions
+    // Real figures from API data for the requested month.
+    // (Previously previous months were fabricated with % factors.)
+    final now = DateTime.now();
+    final target = DateTime(now.year, now.month - offset, 1);
+    bool inMonth(DateTime d) => d.year == target.year && d.month == target.month;
+    final txs = PartnerFinanceService.transactions.where((t) => inMonth(t.timestamp));
+    final invs = PartnerFinanceService.invoices.where((i) => inMonth(i.date));
+    final income = txs
+        .where((t) => t.type == TransactionType.cashIn)
+        .fold(0.0, (s, t) => s + t.amount);
+    final sales = invs.fold(0.0, (s, i) => s + i.total);
+    final expenses = txs
+        .where((t) => t.type != TransactionType.cashIn)
+        .fold(0.0, (s, t) => s + t.amount);
+    final drawings = txs
         .where((t) => t.type == TransactionType.drawings)
         .fold(0.0, (s, t) => s + t.amount);
-    final receivables = PartnerFinanceService.totalCustomerDues;
-    final payables = PartnerFinanceService.totalSupplierPayables;
-    final stockVal = PartnerFinanceService.totalStockValue;
     final currentAccounts = PartnerFinanceService.accounts
         .map((a) => _AccountRow(name: a.name, balance: a.balance))
         .toList();
-    final totalAccounts = currentAccounts.fold(0.0, (s, a) => s + a.balance);
-
-    if (offset == 0) {
-      return _MonthlySnapshot(
-        periodLabel: _monthTitle(0),
-        income: currentIncome,
-        sales: currentSales,
-        expenses: currentExpenses,
-        invoiceCount: PartnerFinanceService.invoices.length + 185,
-        accounts: currentAccounts,
-        accountTotal: totalAccounts,
-        receivables: receivables,
-        payables: payables,
-        stockValue: stockVal,
-        drawings: currentDrawings,
-        vat: currentSales * 0.05,
-      );
-    }
-
-    if (offset == 1) {
-      final prevIncome = (currentIncome * 0.86).roundToDouble();
-      final prevSales = (currentSales * 0.88).roundToDouble();
-      final prevExp = (currentExpenses * 0.91).roundToDouble();
-      final prevAccounts = PartnerFinanceService.accounts.asMap().entries.map((entry) {
-        final factor = entry.key == 0 ? 0.84 : (entry.key == 1 ? 0.92 : 0.78);
-        return _AccountRow(name: entry.value.name, balance: (entry.value.balance * factor).roundToDouble());
-      }).toList();
-      return _MonthlySnapshot(
-        periodLabel: _monthTitle(1),
-        income: prevIncome,
-        sales: prevSales,
-        expenses: prevExp,
-        invoiceCount: 162,
-        accounts: prevAccounts,
-        accountTotal: prevAccounts.fold(0.0, (s, a) => s + a.balance),
-        receivables: (receivables * 0.82).roundToDouble(),
-        payables: (payables * 0.89).roundToDouble(),
-        stockValue: (stockVal * 0.94).roundToDouble(),
-        drawings: (currentDrawings > 0 ? currentDrawings * 0.75 : 3500.0).roundToDouble(),
-        vat: prevSales * 0.05,
-      );
-    }
-
-    if (offset == 2) {
-      final twoMoIncome = (currentIncome * 0.77).roundToDouble();
-      final twoMoSales = (currentSales * 0.79).roundToDouble();
-      final twoMoExp = (currentExpenses * 0.83).roundToDouble();
-      final twoMoAccounts = PartnerFinanceService.accounts.asMap().entries.map((entry) {
-        final factor = entry.key == 0 ? 0.76 : (entry.key == 1 ? 0.86 : 0.70);
-        return _AccountRow(name: entry.value.name, balance: (entry.value.balance * factor).roundToDouble());
-      }).toList();
-      return _MonthlySnapshot(
-        periodLabel: _monthTitle(2),
-        income: twoMoIncome,
-        sales: twoMoSales,
-        expenses: twoMoExp,
-        invoiceCount: 148,
-        accounts: twoMoAccounts,
-        accountTotal: twoMoAccounts.fold(0.0, (s, a) => s + a.balance),
-        receivables: (receivables * 0.74).roundToDouble(),
-        payables: (payables * 0.80).roundToDouble(),
-        stockValue: (stockVal * 0.88).roundToDouble(),
-        drawings: (currentDrawings > 0 ? currentDrawings * 0.60 : 2800.0).roundToDouble(),
-        vat: twoMoSales * 0.05,
-      );
-    }
-
-    final m0 = _buildSnapshot(0);
-    final m1 = _buildSnapshot(1);
-    final m2 = _buildSnapshot(2);
-    final combinedSales = m0.sales + m1.sales + m2.sales;
     return _MonthlySnapshot(
-      periodLabel: _monthTitle(-1),
-      income: m0.income + m1.income + m2.income,
-      sales: combinedSales,
-      expenses: m0.expenses + m1.expenses + m2.expenses,
-      invoiceCount: m0.invoiceCount + m1.invoiceCount + m2.invoiceCount,
+      periodLabel: _monthTitle(offset),
+      income: income,
+      sales: sales,
+      expenses: expenses,
+      invoiceCount: invs.length,
       accounts: currentAccounts,
-      accountTotal: totalAccounts,
-      receivables: receivables,
-      payables: payables,
-      stockValue: stockVal,
-      drawings: m0.drawings + m1.drawings + m2.drawings,
-      vat: combinedSales * 0.05,
+      accountTotal: currentAccounts.fold(0.0, (s, a) => s + a.balance),
+      receivables: PartnerFinanceService.totalCustomerDues,
+      payables: PartnerFinanceService.totalSupplierPayables,
+      stockValue: PartnerFinanceService.totalStockValue,
+      drawings: drawings,
+      // Actual VAT charged on invoices, not an assumed 5% of sales.
+      vat: invs.fold(0.0, (s, i) => s + i.vatAmount),
     );
   }
 
@@ -217,7 +155,9 @@ class _FinancialStatementScreenState extends State<FinancialStatementScreen> {
       payables: PartnerFinanceService.totalSupplierPayables,
       stockValue: PartnerFinanceService.totalStockValue,
       drawings: drawings,
-      vat: sales * 0.05,
+      vat: PartnerFinanceService.invoices
+          .where((i) => !i.date.isBefore(start) && !i.date.isAfter(end))
+          .fold(0.0, (s, i) => s + i.vatAmount),
     );
   }
 
@@ -900,8 +840,8 @@ class _ProfitLossChartReportPageState extends State<_ProfitLossChartReportPage> 
       SnackBar(
         content: Text(
           isExcel
-              ? 'লাভ-লোকসান রিপোর্ট (${widget.periodLabel}) Excel (.csv) ডাউনলোড হয়েছে!'
-              : 'লাভ-লোকসান রিপোর্ট (${widget.periodLabel}) PDF ডাউনলোড হয়েছে!',
+              ? 'Excel রিপোর্টের API এখনো আসেনি (API pending)'
+              : 'PDF রিপোর্টের API এখনো আসেনি (API pending)',
         ),
         backgroundColor: isExcel ? PartnerTheme.primaryEmerald : PartnerTheme.primaryBlue,
       ),

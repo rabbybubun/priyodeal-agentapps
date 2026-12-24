@@ -139,7 +139,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('$_categoryFilter ($dateText) — ${PartnerFinanceService.toBn(list.length)}টি লেনদেনের PDF রিপোর্ট তৈরি হয়েছে!'),
+        content: Text('রিপোর্ট টেক্সট কপি হয়েছে — PDF-এর API এখনো আসেনি (API pending)'),
         backgroundColor: PartnerTheme.primaryEmerald,
       ),
     );

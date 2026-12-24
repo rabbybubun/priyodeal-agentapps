@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
@@ -17,7 +16,6 @@ class _ShopExpenseScreenState extends State<ShopExpenseScreen> {
   final _amtCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
 
-  static const String _customCatPrefKey = 'expense_custom_categories_v1';
 
   static const List<String> _defaultCategories = [
     'দোকান ভাড়া',
@@ -56,34 +54,11 @@ class _ShopExpenseScreenState extends State<ShopExpenseScreen> {
     _loadCustomCategories();
   }
 
-  Future<void> _loadCustomCategories() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getStringList(_customCatPrefKey);
-    final disabled = prefs.getStringList('expense_disabled_categories_v1');
-    if (mounted) {
-      setState(() {
-        if (saved != null && saved.isNotEmpty) {
-          _customCategories
-            ..clear()
-            ..addAll(saved.where((c) => !_defaultCategories.contains(c)));
-        }
-        if (disabled != null) {
-          _disabledCategories
-            ..clear()
-            ..addAll(disabled);
-        }
-        final active = _categories;
-        if (active.isNotEmpty && !active.contains(_selectedCategory)) {
-          _selectedCategory = active.first;
-        }
-      });
-    }
-  }
+  Future<void> _loadCustomCategories() async {}
 
-  Future<void> _saveCustomCategories() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_customCatPrefKey, _customCategories);
-  }
+  // Custom category applies to this expense (sent to cashbook API);
+  // the category list itself is not persisted locally.
+  Future<void> _saveCustomCategories() async {}
 
   @override
   void dispose() {
@@ -548,7 +523,7 @@ class _ShopExpenseScreenState extends State<ShopExpenseScreen> {
     final accLabel = _selectedAccount != null ? ' (${_selectedAccount!.name})' : '';
     final title = note.isEmpty ? '$_selectedCategory$accLabel' : '$_selectedCategory — $note';
 
-    await PartnerFinanceService.addExpense(
+    final ok = await PartnerFinanceService.addExpense(
       title: title,
       amount: amt,
       accountType: _providerType,
@@ -558,6 +533,10 @@ class _ShopExpenseScreenState extends State<ShopExpenseScreen> {
     );
 
     if (!mounted) return;
+    if (!ok) {
+      setState(() => _saving = false);
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('${PartnerFinanceService.formatTaka(amt)} খরচ সংরক্ষণ হয়েছে!'),

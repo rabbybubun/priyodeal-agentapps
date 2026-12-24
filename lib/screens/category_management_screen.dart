@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/api_service.dart';
 import '../theme/app_theme.dart';
 
 /// Full-page Income & Expense Category Management accessible from Profile Tab.
@@ -72,31 +72,12 @@ class _CategoryManagementScreenState extends State<CategoryManagementScreen>
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _customExpense
-        ..clear()
-        ..addAll(prefs.getStringList(CategoryManagementScreen.expenseCustomKey) ?? []);
-      _disabledExpense
-        ..clear()
-        ..addAll(prefs.getStringList(CategoryManagementScreen.expenseDisabledKey) ?? []);
-      _customIncome
-        ..clear()
-        ..addAll(prefs.getStringList(CategoryManagementScreen.incomeCustomKey) ?? []);
-      _disabledIncome
-        ..clear()
-        ..addAll(prefs.getStringList(CategoryManagementScreen.incomeDisabledKey) ?? []);
-      _loading = false;
-    });
+    if (mounted) setState(() => _loading = false);
   }
 
   Future<void> _persist() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(CategoryManagementScreen.expenseCustomKey, _customExpense);
-    await prefs.setStringList(CategoryManagementScreen.expenseDisabledKey, _disabledExpense.toList());
-    await prefs.setStringList(CategoryManagementScreen.incomeCustomKey, _customIncome);
-    await prefs.setStringList(CategoryManagementScreen.incomeDisabledKey, _disabledIncome.toList());
+    // Income/expense category settings have no API endpoint yet.
+    ApiService.showNotice(ApiPendingException().message);
   }
 
   Future<void> _addCategoryDialog(bool isExpense) async {

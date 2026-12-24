@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import 'invoice_voucher_screen.dart';
@@ -20,7 +20,6 @@ class OnlineTabScreen extends StatefulWidget {
 }
 
 class _OnlineTabScreenState extends State<OnlineTabScreen> {
-  static const String _storeOpenKey = 'online_store_is_open_v1';
 
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
@@ -34,32 +33,11 @@ class _OnlineTabScreenState extends State<OnlineTabScreen> {
     _loadStorePrefs();
   }
 
-  Future<void> _loadStorePrefs() async {
-    final prefs = await SharedPreferences.getInstance();
-    final isOpen = prefs.getBool(_storeOpenKey) ?? true;
-    final hidden = prefs.getStringList(OnlineCatalogScreen.hiddenIdsKey) ?? [];
-    if (mounted) {
-      setState(() {
-        _storeOnline = isOpen;
-        _hiddenProductCount = hidden.length;
-      });
-    }
-  }
+  Future<void> _loadStorePrefs() async {}
 
   Future<void> _toggleStoreStatus(bool v) async {
-    setState(() => _storeOnline = v);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_storeOpenKey, v);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            v ? 'আপনার অনলাইন শপ এখন চালু (অর্ডার গ্রহণ করছে)' : 'অনলাইন শপ সাময়িকভাবে বন্ধ রাখা হয়েছে',
-          ),
-          backgroundColor: v ? PartnerTheme.primaryEmerald : PartnerTheme.warningAmber,
-        ),
-      );
-    }
+    // Store open/close has no API endpoint yet.
+    ApiService.showNotice(ApiPendingException().message);
   }
 
   Future<void> _addManualOnlineOrder() async {
@@ -140,28 +118,9 @@ class _OnlineTabScreenState extends State<OnlineTabScreen> {
     );
 
     if (created == true && mounted) {
-      final ts = DateTime.now().millisecondsSinceEpoch.toString();
-      final order = OnlineOrder(
-        orderId: 'PD-${ts.substring(ts.length - 4)}',
-        customerName: custCtrl.text.trim(),
-        address: addrCtrl.text.trim().isEmpty ? 'ঢাকা' : addrCtrl.text.trim(),
-        distance: '২.৫ কি.মি.',
-        items: [itemCtrl.text.trim().isEmpty ? 'অনলাইন পণ্য' : itemCtrl.text.trim()],
-        totalAmount: double.tryParse(amtCtrl.text.trim()) ?? 0,
-        isPrepaid: isPrepaid,
-      );
-      PartnerFinanceService.orders.insert(0, order);
-      await PartnerFinanceService.save();
-      setState(() {});
-      widget.onOrdersUpdated();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('নতুন অনলাইন অর্ডার #${order.orderId} যুক্ত হয়েছে!'),
-            backgroundColor: PartnerTheme.primaryEmerald,
-          ),
-        );
-      }
+      // Manual amount-only order has no API shape (orders need product
+      // items) — do not fake-save locally.
+      ApiService.showNotice(ApiPendingException().message);
     }
   }
 

@@ -67,7 +67,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
         content: Text(
           printNow
               ? '${PartnerFinanceService.toBn(target.length)}টি পণ্যের বারকোড শীট ($_sheetPreset) প্রিন্টের জন্য প্রস্তুত!'
-              : '${PartnerFinanceService.toBn(target.length)}টি পণ্যের বারকোড PDF ($_sheetPreset) সেভ হয়েছে!',
+              : 'বারকোড PDF-এর API এখনো আসেনি (API pending)',
         ),
         backgroundColor: PartnerTheme.primaryEmerald,
       ),

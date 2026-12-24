@@ -207,7 +207,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('${p.name}-এর ${wMm.round()}×${hMm.round()}mm ($copies কপি) বারকোড PDF সংরক্ষণ হয়েছে!'),
+                      content: Text('বারকোড PDF-এর API এখনো আসেনি (API pending)'),
                       backgroundColor: PartnerTheme.primaryEmerald,
                     ),
                   );
@@ -219,7 +219,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
                   Navigator.pop(ctx);
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
-                      content: Text('${p.name}-এর ${wMm.round()}×${hMm.round()}mm ($copies কপি) স্টিকার প্রিন্টারে পাঠানো হয়েছে!'),
+                      content: Text('প্রিন্টারের সংযোগ এখনো আসেনি (API pending)'),
                       backgroundColor: PartnerTheme.primaryBlue,
                     ),
                   );

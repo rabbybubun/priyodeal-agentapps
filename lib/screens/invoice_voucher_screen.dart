@@ -15,8 +15,8 @@ class InvoiceVoucherScreen extends StatefulWidget {
     super.key,
     required this.invoice,
     this.customerAddress = '',
-    this.shopPhone = '01711002233',
-    this.shopEmail = 'partner@priyodeal.com',
+    this.shopPhone = '',
+    this.shopEmail = '',
   });
 
   @override
@@ -116,7 +116,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                     onPressed: () {
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('${widget.invoice.customerName}-কে ইনভয়েস SMS পাঠানো হয়েছে!')),
+                        SnackBar(content: Text('SMS পাঠানোর API এখনো আসেনি (API pending)')),
                       );
                     },
                     icon: const Icon(Icons.sms_outlined, size: 17),
@@ -134,7 +134,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
   void _exportPdf() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('ইনভয়েস #${widget.invoice.invoiceNo} (${_sizeLabel(_paperSize)}) PDF তৈরি ও সংরক্ষণ হয়েছে!'),
+        content: Text('PDF-এর API এখনো আসেনি (API pending)'),
         backgroundColor: PartnerTheme.primaryEmerald,
       ),
     );
@@ -143,7 +143,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
   void _printInvoice() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('ইনভয়েস #${widget.invoice.invoiceNo} (${_sizeLabel(_paperSize)}) প্রিন্টারে পাঠানো হয়েছে!'),
+        content: Text('প্রিন্টারের সংযোগ এখনো আসেনি (API pending)'),
         backgroundColor: PartnerTheme.primaryBlue,
       ),
     );

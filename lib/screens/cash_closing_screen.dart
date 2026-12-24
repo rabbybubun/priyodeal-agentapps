@@ -82,12 +82,12 @@ class _CashClosingScreenState extends State<CashClosingScreen> {
   }
 
   Future<void> _submitClosing() async {
-    await PartnerFinanceService.reconcileCashBox(
+    final diff = await PartnerFinanceService.reconcileCashBox(
       countedCash: _counted,
       ownerDrawings: _drawings,
       note: _noteCtrl.text.trim(),
     );
-    if (!mounted) return;
+    if (!mounted || diff == null) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('দৈনিক ক্যাশবক্স মিলাই ও ক্লোজিং সম্পন্ন হয়েছে!'),

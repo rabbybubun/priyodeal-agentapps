@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_picker_sheet.dart';
@@ -67,26 +68,8 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
       );
       return;
     }
-    final provider = _selectedProvider ?? (_accountType == 'bank' ? _bankProviders.first : _mfsProviders.first);
-    final bal = double.tryParse(_openingBalCtrl.text.trim()) ?? 0.0;
-
-    PartnerFinanceService.accounts.add(
-      PaymentAccount(
-        id: 'acc_${DateTime.now().millisecondsSinceEpoch}',
-        name: name,
-        type: _accountType,
-        provider: provider,
-        accountNumber: _numberCtrl.text.trim().isEmpty ? null : _numberCtrl.text.trim(),
-        balance: bal.clamp(0, 999999999),
-      ),
-    );
-    await PartnerFinanceService.save();
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name ($provider) অ্যাকাউন্ট যুক্ত হয়েছে!')),
-    );
-    Navigator.pop(context, true);
+    // No accounts endpoint in API contract yet — do not fake-save.
+    ApiService.showNotice(ApiPendingException().message);
   }
 
   @override

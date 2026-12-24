@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import '../main.dart';
@@ -31,6 +31,23 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _tabIndex = 0; // 0 = হোম, 1 = POS, 2 = অনলাইন, 3 = প্রোফাইল
+
+  @override
+  void initState() {
+    super.initState();
+    PartnerFinanceService.revision.addListener(_onData);
+    PartnerFinanceService.refresh();
+  }
+
+  @override
+  void dispose() {
+    PartnerFinanceService.revision.removeListener(_onData);
+    super.dispose();
+  }
+
+  void _onData() {
+    if (mounted) setState(() {});
+  }
 
   void _showToast(String message) {
     if (!mounted) return;
@@ -75,9 +92,8 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   style: const TextStyle(fontWeight: FontWeight.w800, color: PartnerTheme.primaryBlue),
                 ),
                 onTap: () {
-                  setState(() => PartnerFinanceService.activeOutletName = o.name);
                   Navigator.pop(ctx);
-                  _showToast('${o.name} নির্বাচিত হয়েছে');
+                  ApiService.showNotice(ApiPendingException().message);
                 },
               );
             }),
@@ -326,10 +342,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                   ElevatedButton(
                     onPressed: () async {
                       if (noteCtrl.text.trim().isEmpty) return;
-                      PartnerFinanceService.notes.insert(0, BusinessNote(id: DateTime.now().millisecondsSinceEpoch.toString(), text: noteCtrl.text.trim()));
-                      noteCtrl.clear();
-                      await PartnerFinanceService.save();
-                      setModalState(() {});
+                      ApiService.showNotice(ApiPendingException().message);
                     },
                     child: const Text('যোগ'),
                   ),

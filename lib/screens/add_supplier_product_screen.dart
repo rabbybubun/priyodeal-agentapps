@@ -639,7 +639,7 @@ class _AddSupplierProductScreenState extends State<AddSupplierProductScreen> {
     setState(() => _barcodeLocked = true);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('স্থায়ী বারকোড (${_barcodeCtrl.text.trim()}) সংরক্ষণ হয়েছে — বারকোড রিপোর্টে পাওয়া যাবে'),
+        content: Text('বারকোড পণ্যের সাথে সেভ হবে — আলাদা বারকোড API এখনো আসেনি (API pending)'),
         backgroundColor: PartnerTheme.primaryEmerald,
       ),
     );

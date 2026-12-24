@@ -1,6 +1,18 @@
 import 'package:flutter/material.dart';
+
+import '../services/api_service.dart';
+import '../services/auth_service.dart';
+import '../services/business_category_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
+import 'business_profile_screen.dart';
+import 'partner_application_screen.dart';
+import 'personal_budget_screen.dart';
+import 'personal_services_screens.dart';
+import 'profit_loss_report_screen.dart';
+import 'sales_ledger_screen.dart';
+import 'staff_report_screen.dart';
+import 'super_admin_structure_screen.dart';
 
 class AllModulesScreen extends StatelessWidget {
   final VoidCallback onOpenPosSale;
@@ -42,7 +54,9 @@ class AllModulesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = Theme.of(context).cardTheme.color ?? Colors.white;
-    final borderCol = isDark ? const Color(0xFF334155) : const Color(0xFFE8EAF6);
+    final borderCol = isDark
+        ? const Color(0xFF334155)
+        : const Color(0xFFE8EAF6);
     final mutedCol = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
 
     return SingleChildScrollView(
@@ -54,7 +68,9 @@ class AllModulesScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFF052668), Color(0xFF0057FF)]),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF052668), Color(0xFF0057FF)],
+              ),
               borderRadius: BorderRadius.circular(18),
             ),
             child: Row(
@@ -63,18 +79,34 @@ class AllModulesScreen extends StatelessWidget {
                   width: 42,
                   height: 42,
                   padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                  child: Image.asset('assets/images/app_logo.png', fit: BoxFit.contain),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Image.asset(
+                    'assets/images/app_logo.png',
+                    fit: BoxFit.contain,
+                  ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('PriyoDeal Merchant ERP', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+                      const Text(
+                        'PriyoDeal Merchant ERP',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
                       Text(
                         '${PartnerFinanceService.activeOutletName} • সব ১৮+ মডিউল',
-                        style: const TextStyle(color: Color(0xFFE0E7FF), fontSize: 11),
+                        style: const TextStyle(
+                          color: Color(0xFFE0E7FF),
+                          fontSize: 11,
+                        ),
                       ),
                     ],
                   ),
@@ -84,66 +116,308 @@ class AllModulesScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          _sectionHeader('বিক্রয় ও অনলাইন অর্ডার', mutedCol),
-          _moduleGrid(cardBg, borderCol, [
-            _ModItem(Icons.point_of_sale_rounded, 'নতুন বিক্রি (POS)', PartnerTheme.primaryIndigo, onOpenPosSale),
-            _ModItem(Icons.delivery_dining_rounded, 'অনলাইন অর্ডার', PartnerTheme.primaryEmerald, onOpenOrders),
-            _ModItem(Icons.local_shipping_rounded, 'ডিসপ্যাচ ট্র্যাক', const Color(0xFF0284C7), onOpenOrders),
-            _ModItem(Icons.description_rounded, 'কোটেশন', const Color(0xFF7C3AED), onOpenQuotation),
+          _section('বিক্রয় ও অনলাইন অর্ডার', mutedCol, cardBg, borderCol, [
+            _ModItem(
+              Icons.point_of_sale_rounded,
+              'নতুন বিক্রি (POS)',
+              PartnerTheme.primaryIndigo,
+              onOpenPosSale,
+              feature: 'pos',
+            ),
+            _ModItem(
+              Icons.delivery_dining_rounded,
+              'অনলাইন অর্ডার',
+              PartnerTheme.primaryEmerald,
+              onOpenOrders,
+              feature: 'orders',
+            ),
+            _ModItem(
+              Icons.local_shipping_rounded,
+              'ডিসপ্যাচ ট্র্যাক',
+              const Color(0xFF0284C7),
+              onOpenOrders,
+              feature: 'dispatch',
+            ),
+            _ModItem(
+              Icons.description_rounded,
+              'কোটেশন',
+              const Color(0xFF7C3AED),
+              onOpenQuotation,
+              feature: 'quotation',
+            ),
           ]),
-          const SizedBox(height: 14),
 
-          _sectionHeader('পণ্য, স্টক ও গুদাম', mutedCol),
-          _moduleGrid(cardBg, borderCol, [
-            _ModItem(Icons.inventory_2_rounded, 'পণ্য ও স্টক', PartnerTheme.accentTeal, onOpenStock),
-            _ModItem(Icons.swap_horiz_rounded, 'শাখা ট্রান্সফার', const Color(0xFF2563EB), onOpenStock),
-            _ModItem(Icons.shopping_bag_rounded, 'নতুন ক্রয় (PO)', PartnerTheme.warningAmber, onOpenPurchase),
-            _ModItem(Icons.qr_code_scanner_rounded, 'বারকোড / ওয়ারেন্টি', const Color(0xFF0F766E), onOpenStock),
+          _section('পণ্য, স্টক ও গুদাম', mutedCol, cardBg, borderCol, [
+            _ModItem(
+              Icons.inventory_2_rounded,
+              'পণ্য ও স্টক',
+              PartnerTheme.accentTeal,
+              onOpenStock,
+              feature: 'inventory',
+            ),
+            _ModItem(
+              Icons.swap_horiz_rounded,
+              'শাখা ট্রান্সফার',
+              const Color(0xFF2563EB),
+              onOpenStock,
+              feature: 'transfer',
+            ),
+            _ModItem(
+              Icons.shopping_bag_rounded,
+              'নতুন ক্রয় (PO)',
+              PartnerTheme.warningAmber,
+              onOpenPurchase,
+              feature: 'purchase',
+            ),
+            _ModItem(
+              Icons.qr_code_scanner_rounded,
+              'বারকোড / ওয়ারেন্টি',
+              const Color(0xFF0F766E),
+              onOpenStock,
+              feature: 'barcode',
+            ),
           ]),
-          const SizedBox(height: 14),
 
-          _sectionHeader('হিসাব, পার্টি ও ক্যাশ', mutedCol),
-          _moduleGrid(cardBg, borderCol, [
-            _ModItem(Icons.groups_rounded, 'বাকি খাতা', PartnerTheme.dangerRose, onOpenParties),
-            _ModItem(Icons.campaign_rounded, 'গ্রুপ তাগাদা', const Color(0xFFBE123C), onOpenGroupTagada),
-            _ModItem(Icons.payments_rounded, 'খরচ ও উত্তোলন', const Color(0xFFDC2626), onOpenExpense),
-            _ModItem(Icons.calculate_rounded, 'ক্যাশ মিলাই', PartnerTheme.primaryEmerald, onOpenCashClose),
+          _section('হিসাব, পার্টি ও ক্যাশ', mutedCol, cardBg, borderCol, [
+            _ModItem(
+              Icons.groups_rounded,
+              'বাকি খাতা',
+              PartnerTheme.dangerRose,
+              onOpenParties,
+              feature: 'ledger',
+            ),
+            _ModItem(
+              Icons.campaign_rounded,
+              'গ্রুপ তাগাদা',
+              const Color(0xFFBE123C),
+              onOpenGroupTagada,
+              feature: 'group_tagada',
+            ),
+            _ModItem(
+              Icons.payments_rounded,
+              'খরচ ও উত্তোলন',
+              const Color(0xFFDC2626),
+              onOpenExpense,
+              feature: 'expense',
+            ),
+            _ModItem(
+              Icons.calculate_rounded,
+              'ক্যাশ মিলাই',
+              PartnerTheme.primaryEmerald,
+              onOpenCashClose,
+              feature: 'cash_close',
+            ),
           ]),
-          const SizedBox(height: 14),
 
-          _sectionHeader('আর্থিক রিপোর্ট, টিম ও প্রতিষ্ঠান', mutedCol),
-          _moduleGrid(cardBg, borderCol, [
-            _ModItem(Icons.bar_chart_rounded, 'লাভ-লোকসান ও ভ্যাট', PartnerTheme.primaryIndigo, onOpenReports),
-            _ModItem(Icons.account_balance_rounded, 'ব্যাংক ও ফান্ড', const Color(0xFF0284C7), onOpenAccounts),
-            _ModItem(Icons.menu_book_rounded, 'দৈনিক ক্যাশ বই', PartnerTheme.accentTeal, onOpenCashBook),
-            _ModItem(Icons.manage_accounts_rounded, 'কর্মচারী ও রোল', const Color(0xFF475569), onOpenStaffRoles),
-          ]),
-          const SizedBox(height: 14),
+          _section(
+            'আর্থিক রিপোর্ট, টিম ও প্রতিষ্ঠান',
+            mutedCol,
+            cardBg,
+            borderCol,
+            [
+              _ModItem(
+                Icons.bar_chart_rounded,
+                'লাভ-লোকসান ও ভ্যাট',
+                PartnerTheme.primaryIndigo,
+                onOpenReports,
+                feature: 'reports',
+              ),
+              _ModItem(
+                Icons.account_balance_rounded,
+                'ব্যাংক ও ফান্ড',
+                const Color(0xFF0284C7),
+                onOpenAccounts,
+                feature: 'accounts',
+              ),
+              _ModItem(
+                Icons.menu_book_rounded,
+                'দৈনিক ক্যাশ বই',
+                PartnerTheme.accentTeal,
+                onOpenCashBook,
+                feature: 'cashbook',
+              ),
+              _ModItem(
+                Icons.manage_accounts_rounded,
+                'কর্মচারী ও রোল',
+                const Color(0xFF475569),
+                onOpenStaffRoles,
+                feature: 'staff',
+              ),
+            ],
+          ),
 
-          _sectionHeader('অতিরিক্ত সুবিধা', mutedCol),
-          _moduleGrid(cardBg, borderCol, [
-            _ModItem(Icons.checklist_rounded, 'ব্যবসার নোট', PartnerTheme.warningAmber, onOpenNotes),
-            _ModItem(Icons.qr_code_2_rounded, 'পেমেন্ট QR', PartnerTheme.primaryIndigo, onOpenQr),
-            _ModItem(Icons.verified_user_rounded, 'প্রিয়ডিল সেটেলমেন্ট', PartnerTheme.primaryEmerald, onOpenOrders),
-            _ModItem(Icons.cloud_done_rounded, 'অফলাইন সিঙ্ক', const Color(0xFF16A34A), () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('সকল ডাটা নিরাপদে লোকাল স্টোরেজে সংরক্ষিত আছে!')),
-              );
-            }),
+          _section('অতিরিক্ত সুবিধা', mutedCol, cardBg, borderCol, [
+            _ModItem(
+              Icons.checklist_rounded,
+              'ব্যবসার নোট',
+              PartnerTheme.warningAmber,
+              onOpenNotes,
+              feature: 'notes',
+            ),
+            _ModItem(
+              Icons.qr_code_2_rounded,
+              'পেমেন্ট QR',
+              PartnerTheme.primaryIndigo,
+              onOpenQr,
+              feature: 'qr',
+            ),
+            _ModItem(
+              Icons.verified_user_rounded,
+              'প্রিয়ডিল সেটেলমেন্ট',
+              PartnerTheme.primaryEmerald,
+              onOpenOrders,
+              feature: 'settlement',
+            ),
+            _ModItem(
+              Icons.cloud_done_rounded,
+              'অফলাইন সিঙ্ক',
+              const Color(0xFF16A34A),
+              () async {
+                await PartnerFinanceService.refresh();
+                ApiService.showNotice(
+                  PartnerFinanceService.lastError ??
+                      'সার্ভার থেকে ডাটা রিফ্রেশ হয়েছে',
+                );
+              },
+              feature: 'sync',
+            ),
+            _ModItem(
+              Icons.storefront_rounded,
+              'ব্যবসার প্রোফাইল',
+              PartnerTheme.primaryIndigo,
+              () {
+                final account = AuthService.cachedAccount;
+                if (account == null) return;
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => BusinessProfileScreen(account: account),
+                  ),
+                );
+              },
+            ),
+            _ModItem(
+              Icons.handshake_rounded,
+              'পার্টনার আবেদন',
+              PartnerTheme.primaryEmerald,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PartnerApplicationScreen(),
+                ),
+              ),
+            ),
+            _ModItem(
+              Icons.savings_rounded,
+              'ব্যক্তিগত বাজেট',
+              PartnerTheme.accentTeal,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PersonalBudgetScreen(),
+                ),
+              ),
+            ),
+            _ModItem(
+              Icons.local_offer_rounded,
+              'পার্সোনাল ডিল ও সার্ভিস',
+              PartnerTheme.warningAmber,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const PersonalDealsTabScreen(),
+                ),
+              ),
+            ),
+            _ModItem(
+              Icons.trending_up_rounded,
+              'লাভ-লোকসান রিপোর্ট',
+              PartnerTheme.primaryIndigo,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const ProfitLossReportScreen(),
+                ),
+              ),
+            ),
+            _ModItem(
+              Icons.receipt_long_rounded,
+              'বিক্রয় লেজার',
+              PartnerTheme.primaryEmerald,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SalesLedgerScreen(),
+                ),
+              ),
+            ),
+            _ModItem(
+              Icons.badge_rounded,
+              'কর্মচারী রিপোর্ট',
+              const Color(0xFF475569),
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const StaffReportScreen(),
+                ),
+              ),
+            ),
+            _ModItem(
+              Icons.admin_panel_settings_rounded,
+              'Super Admin Structure',
+              PartnerTheme.navyBlue,
+              () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const SuperAdminStructureScreen(),
+                ),
+              ),
+            ),
           ]),
         ],
       ),
     );
   }
 
-  Widget _sectionHeader(String title, Color col) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: col)),
+  Widget _section(
+    String title,
+    Color muted,
+    Color bg,
+    Color border,
+    List<_ModItem> items,
+  ) {
+    final features = AuthService.cachedAccount?.features ?? const <String>{};
+    final visible = items
+        .where(
+          (m) => BusinessCategoryService.isTileVisible(features, [
+            if (m.feature != null) m.feature!,
+          ]),
+        )
+        .toList();
+    if (visible.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeader(title, muted),
+        _moduleGrid(bg, border, visible),
+        const SizedBox(height: 14),
+      ],
     );
   }
 
-  Widget _moduleGrid(Color bg, Color border, List<_ModItem> items) {
+  Widget _sectionHeader(String title, Color col) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        title,
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: col),
+      ),
+    );
+  }
+
+  Widget _moduleGrid(Color bg, Color border, List<_ModItem> allItems) {
+    // Minimal feature gating from the account's business category.
+    final features = AuthService.cachedAccount?.features ?? const <String>{};
+    final items = allItems
+        .where(
+          (m) => BusinessCategoryService.isTileVisible(features, [
+            if (m.feature != null) m.feature!,
+          ]),
+        )
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -178,7 +452,11 @@ class AllModulesScreen extends StatelessWidget {
                 Text(
                   m.label,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, height: 1.15),
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -196,5 +474,6 @@ class _ModItem {
   final String label;
   final Color color;
   final VoidCallback onTap;
-  _ModItem(this.icon, this.label, this.color, this.onTap);
+  final String? feature;
+  _ModItem(this.icon, this.label, this.color, this.onTap, {this.feature});
 }

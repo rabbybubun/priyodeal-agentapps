@@ -287,8 +287,13 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         ? _noteCtrl.text.trim()
         : (itemsSummary.isNotEmpty ? itemsSummary : 'মালামাল ক্রয় / স্টক ইন');
 
-    await PartnerFinanceService.addPurchase(
+    final selectedSupplier = PartnerFinanceService.parties
+        .where((p) => p.id == _selectedSupplierId)
+        .firstOrNull;
+    final ok = await PartnerFinanceService.addPurchase(
       supplierId: _selectedSupplierId,
+      supplierName: selectedSupplier?.name ?? '',
+      supplierMobile: selectedSupplier?.phone ?? '',
       cartItems: itemsToSave,
       totalAmount: total,
       paidAmount: paid,
@@ -297,7 +302,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       note: finalNote,
     );
 
-    if (!mounted) return;
+    if (!mounted || !ok) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('নতুন ক্রয় সেভ হয়েছে! স্টক ও নতুন বিক্রয় (POS)-এ যুক্ত হয়েছে ✓')),
     );

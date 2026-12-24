@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import 'invoice_voucher_screen.dart';
@@ -83,7 +84,9 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
     final custPhone = _customerPhoneCtrl.text.trim().isEmpty ? '017XXXXXXXX' : _customerPhoneCtrl.text.trim();
     final methodLabel = _accountType == 'cash' ? 'ক্যাশ' : (_accountType == 'mfs' ? 'বিকাশ / নগদ' : 'ব্যাংক');
 
-    final inv = await PartnerFinanceService.addSale(
+    BusinessSaleInvoice inv;
+    try {
+      inv = await PartnerFinanceService.addSale(
       customerName: custName,
       customerPhone: custPhone,
       items: List<Map<String, dynamic>>.from(_cartItems),
@@ -94,13 +97,17 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
       paidAmount: _paidAmount,
       dueAmount: _dueAmount,
       paymentMethod: methodLabel,
-      accountType: _accountType,
-    );
+        accountType: _accountType,
+      );
+    } on ApiException catch (e) {
+      ApiService.showNotice(e.message);
+      return;
+    }
 
     if (!mounted) return;
     if (_sendDueSms && _dueAmount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$custName-কে বাকির SMS সতর্কতা পাঠানো হয়েছে!')),
+        SnackBar(content: Text('SMS পাঠানোর API এখনো আসেনি (API pending)')),
       );
     }
 

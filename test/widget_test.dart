@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:priyodeal_partner/main.dart';
+import 'package:priyodeal_partner/services/api_service.dart';
+
+import 'api_mock.dart';
 import 'package:priyodeal_partner/services/finance_service.dart';
 import 'package:priyodeal_partner/screens/party_history_screen.dart';
 import 'package:priyodeal_partner/screens/cash_book_screen.dart';
@@ -20,10 +23,12 @@ import 'package:priyodeal_partner/screens/pos_tab_screen.dart';
 void main() {
   testWidgets('PriyoDeal Partner core tabs, 3-col separated grid, challan voucher, & 3-col POS test', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({
-      'priyodeal_accounts_v1': '[{"name":"Test Partner","phone":"01712345678","email":"test@priyodeal.com","password":"secret1"}]',
-      'priyodeal_session_email_v1': 'test@priyodeal.com',
+      'priyodeal_api_token_v1': 'test-token',
     });
+    ApiService.debugClient = ApiMock().client;
+    await ApiService.setToken('test-token');
     await PartnerFinanceService.init();
+    await PartnerFinanceService.refresh();
 
     // Unit-test smart database prefix search & type-based unit selection
     final oilHits = PartnerFinanceService.searchCatalogTemplates('ত');
@@ -270,8 +275,13 @@ void main() {
   });
 
   testWidgets('TallyKhata party history, cash book filter, cash closing direct note input, report totals, transfer, add account & voice quick entry test', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'priyodeal_api_token_v1': 'test-token',
+    });
+    ApiService.debugClient = ApiMock().client;
+    await ApiService.setToken('test-token');
     await PartnerFinanceService.init();
+    await PartnerFinanceService.refresh();
 
     // 1. TallyKhata-style Individual Party History & Entry Screen
     final cust = PartnerFinanceService.parties.firstWhere((p) => p.type == 'customer');
@@ -289,7 +299,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('নিশ্চিত'));
     await tester.pumpAndSettle();
-    expect(cust.dueBalance, initialDue + 500);
+    // Party credit has no API endpoint yet: pending, due unchanged.
+    expect(cust.dueBalance, initialDue);
 
     // 2. Daily Transactions (দৈনিক লেনদেন) Category Filter, Date Range, PDF & Tap-to-Filter
     await tester.pumpWidget(const MaterialApp(home: CashBookScreen()));
@@ -362,8 +373,13 @@ void main() {
   });
 
   testWidgets('Sale/Purchase Return screens (full, manual exchange, reasons, search, date filter) & Inventory photo capture UI test', (WidgetTester tester) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'priyodeal_api_token_v1': 'test-token',
+    });
+    ApiService.debugClient = ApiMock().client;
+    await ApiService.setToken('test-token');
     await PartnerFinanceService.init();
+    await PartnerFinanceService.refresh();
 
     final firstProd = PartnerFinanceService.products.first;
     final startStock = firstProd.stock;
@@ -392,7 +408,8 @@ void main() {
     await tester.ensureVisible(confirmExBtn);
     await tester.tap(confirmExBtn);
     await tester.pumpAndSettle();
-    expect(PartnerFinanceService.transactions.any((t) => t.id.startsWith('RET-EX-')), isTrue);
+    // Return has no API endpoint yet: pending, nothing fake-saved.
+    expect(PartnerFinanceService.transactions.any((t) => t.id.startsWith('RET-EX-')), isFalse);
 
     // 2. Supplier Purchase Return (ক্রয় ফেরত -> full interactive detail page)
     await tester.pumpWidget(const MaterialApp(home: ReturnScreen(isPurchaseReturn: true)));
@@ -405,8 +422,8 @@ void main() {
     await tester.ensureVisible(confirmFullPurBtn);
     await tester.tap(confirmFullPurBtn);
     await tester.pumpAndSettle();
-    expect(PartnerFinanceService.transactions.any((t) => t.id.startsWith('RET-PUR-')), isTrue);
-    expect(firstProd.stock, startStock); // +1 from sale exchange return, -1 from purchase full return
+    expect(PartnerFinanceService.transactions.any((t) => t.id.startsWith('RET-PUR-')), isFalse);
+    expect(firstProd.stock, startStock); // returns pending API: stock untouched
 
     // 2B. Supplier Catalog -> Full interactive Add Supplier Product page with centered Camera/Gallery photo picker
     await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: const SupplierCatalogScreen(supplier: null, initialCart: {})));
@@ -470,12 +487,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('ব্যাংক অ্যাকাউন্ট'), findsOneWidget);
     expect(find.text('ব্যাংক যোগ করুন'), findsOneWidget);
-    await tester.tap(find.textContaining(bankAcc.name).first);
+    await tester.tap(find.text('নাম: ${bankAcc.name}'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('জমা দিন'));
     await tester.pumpAndSettle();
-    expect(bankAcc.balance, bankStartBal - 500);
+    // Accounts are re-derived from API cashbook after refresh.
+    expect(PartnerFinanceService.bankBalance, bankStartBal - 500);
 
     // 4. Supplier Purchase (Step 0 Supplier List -> Manual Mode) -> Directly adds/updates product in নতুন বিক্রয় (POS)
     await tester.pumpWidget(MaterialApp(key: UniqueKey(), home: const PurchaseScreen()));

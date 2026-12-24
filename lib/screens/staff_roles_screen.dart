@@ -287,8 +287,9 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
         ? 'সব মডিউল অ্যাক্সেস (পূর্ণ নিয়ন্ত্রণ)'
         : (_selectedPerms.isEmpty ? 'সীমিত অ্যাক্সেস' : _selectedPerms.join(' • '));
 
+    bool ok;
     if (widget.existing != null) {
-      await PartnerFinanceService.updateStaffMember(
+      ok = await PartnerFinanceService.updateStaffMember(
         staffId: widget.existing!.id,
         name: _nameCtrl.text.trim(),
         role: _role,
@@ -296,18 +297,18 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
         avatarPath: widget.existing!.avatarPath,
       );
     } else {
-      PartnerFinanceService.staffMembers.add(
-        StaffMember(
-          id: 'st_${DateTime.now().millisecondsSinceEpoch}',
-          name: _nameCtrl.text.trim(),
-          role: _role,
-          permissionsSummary: summary,
-        ),
+      ok = await PartnerFinanceService.addStaffMember(
+        name: _nameCtrl.text.trim(),
+        role: _role,
+        permissionsSummary: summary,
       );
-      await PartnerFinanceService.save();
     }
 
     if (!mounted) return;
+    if (!ok) {
+      setState(() => _saving = false);
+      return;
+    }
     Navigator.pop(context, true);
   }
 

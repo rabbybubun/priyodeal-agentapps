@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
@@ -208,9 +207,8 @@ class HomeLedgerTab extends StatefulWidget {
 class _HomeLedgerTabState extends State<HomeLedgerTab> {
   bool _hideBalance = false;
 
-  // Ordered list of action keys — loaded from SharedPreferences
+  // Ordered list of action keys (session only; not persisted)
   List<String> _quickActionOrder = [];
-  static const String _orderPrefKey = 'home_quick_action_order_v1';
   late List<_QADef> _allDefs;
 
   @override
@@ -218,28 +216,9 @@ class _HomeLedgerTabState extends State<HomeLedgerTab> {
     super.initState();
     _allDefs = _buildDefs(widget);
     _quickActionOrder = _allDefs.map((d) => d.key).toList();
-    _loadOrder();
   }
 
-  Future<void> _loadOrder() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getStringList(_orderPrefKey);
-    if (saved != null && saved.isNotEmpty) {
-      // Merge: keep saved order, append any new keys not yet in saved
-      final savedSet = saved.toSet();
-      final canonical = _allDefs.map((d) => d.key).toList();
-      final merged = [
-        ...saved.where(canonical.contains),
-        ...canonical.where((k) => !savedSet.contains(k)),
-      ];
-      if (mounted) setState(() => _quickActionOrder = merged);
-    }
-  }
-
-  Future<void> _saveOrder(List<String> order) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_orderPrefKey, order);
-  }
+  Future<void> _saveOrder(List<String> order) async {}
 
   _QADef? _defForKey(String key) {
     try {
@@ -285,7 +264,7 @@ class _HomeLedgerTabState extends State<HomeLedgerTab> {
     final monthlyExpense = PartnerFinanceService.monthlyExpenses;
     final totalReceivable = PartnerFinanceService.totalCustomerDues;
     final totalPayable = PartnerFinanceService.totalSupplierPayables;
-    final totalInvoicesCount = PartnerFinanceService.invoices.length + 185;
+    final totalInvoicesCount = PartnerFinanceService.invoices.length;
     final txs = PartnerFinanceService.transactions;
 
     // Build ordered tile list

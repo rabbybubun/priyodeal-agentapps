@@ -1,7 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/api_service.dart';
 import '../models/models.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
@@ -32,28 +31,11 @@ class _OnlineCatalogScreenState extends State<OnlineCatalogScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final saved = prefs.getStringList(OnlineCatalogScreen.hiddenIdsKey) ?? [];
-    if (mounted) {
-      setState(() {
-        _hiddenIds
-          ..clear()
-          ..addAll(saved);
-      });
-    }
-  }
+  Future<void> _load() async {}
 
   Future<void> _toggleProduct(String id, bool visibleOnline) async {
-    setState(() {
-      if (visibleOnline) {
-        _hiddenIds.remove(id);
-      } else {
-        _hiddenIds.add(id);
-      }
-    });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(OnlineCatalogScreen.hiddenIdsKey, _hiddenIds.toList());
+    // Online visibility has no API endpoint yet.
+    ApiService.showNotice(ApiPendingException().message);
   }
 
   Future<void> _addNewOnlineProduct() async {
@@ -66,7 +48,7 @@ class _OnlineCatalogScreenState extends State<OnlineCatalogScreen> {
       ),
     );
     if (result != null && mounted) {
-      await PartnerFinanceService.addQuickProduct(
+      final ok = await PartnerFinanceService.addQuickProduct(
         name: result['name'] as String,
         unit: result['unit'] as String,
         buyPrice: (result['buyPrice'] as num).toDouble(),
@@ -76,7 +58,7 @@ class _OnlineCatalogScreenState extends State<OnlineCatalogScreen> {
         sku: result['sku'] as String?,
         imageAsset: result['imageAsset'] as String?,
       );
-      if (mounted) {
+      if (mounted && ok) {
         setState(() {});
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -290,34 +272,16 @@ class _OnlineCourierScreenState extends State<OnlineCourierScreen> {
   }
 
   Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     setState(() {
-      _insideDhakaCtrl.text = prefs.getString('online_del_inside') ?? '60';
-      _outsideDhakaCtrl.text = prefs.getString('online_del_outside') ?? '120';
-      _freeMinCtrl.text = prefs.getString('online_del_free_min') ?? '1500';
-      for (final k in _couriers.keys.toList()) {
-        _couriers[k] = prefs.getBool('online_courier_$k') ?? _couriers[k]!;
-      }
+      _insideDhakaCtrl.text = '60';
+      _outsideDhakaCtrl.text = '120';
+      _freeMinCtrl.text = '1500';
     });
   }
 
   Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('online_del_inside', _insideDhakaCtrl.text.trim());
-    await prefs.setString('online_del_outside', _outsideDhakaCtrl.text.trim());
-    await prefs.setString('online_del_free_min', _freeMinCtrl.text.trim());
-    for (final e in _couriers.entries) {
-      await prefs.setBool('online_courier_${e.key}', e.value);
-    }
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('কুরিয়ার ও ডেলিভারি চার্জ সেটিংস সংরক্ষণ হয়েছে!'),
-        backgroundColor: PartnerTheme.primaryEmerald,
-      ),
-    );
-    Navigator.pop(context);
+    ApiService.showNotice(ApiPendingException().message);
   }
 
   @override
@@ -460,11 +424,7 @@ class OnlineCouponsScreen extends StatefulWidget {
 }
 
 class _OnlineCouponsScreenState extends State<OnlineCouponsScreen> {
-  static const String _prefKey = 'online_coupons_v1';
-  List<Map<String, dynamic>> _coupons = [
-    {'code': 'PRIYO10', 'title': 'নতুন ক্রেতা ১০% ছাড়', 'discount': '১০%', 'minOrder': 500, 'active': true},
-    {'code': 'FREEDEL', 'title': 'ফ্রি ডেলিভারি অফার', 'discount': '৳ ৬০', 'minOrder': 1200, 'active': true},
-  ];
+  List<Map<String, dynamic>> _coupons = [];
 
   @override
   void initState() {
@@ -472,20 +432,11 @@ class _OnlineCouponsScreenState extends State<OnlineCouponsScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefKey);
-    if (raw != null && mounted) {
-      try {
-        final decoded = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
-        setState(() => _coupons = decoded);
-      } catch (_) {}
-    }
-  }
+  Future<void> _load() async {}
 
   Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefKey, jsonEncode(_coupons));
+    ApiService.showNotice(ApiPendingException().message);
+    if (mounted) setState(() => _coupons = []);
   }
 
   Future<void> _addCouponDialog() async {
@@ -678,10 +629,7 @@ class OnlinePayoutScreen extends StatefulWidget {
 }
 
 class _OnlinePayoutScreenState extends State<OnlinePayoutScreen> {
-  static const String _prefKey = 'online_payout_history_v1';
-  List<Map<String, dynamic>> _payouts = [
-    {'id': 'PAY-801', 'method': 'বিকাশ মার্চেন্ট (01711...)', 'amount': 3400.0, 'status': 'সম্পন্ন', 'date': 'গত সপ্তাহ'},
-  ];
+  List<Map<String, dynamic>> _payouts = [];
 
   @override
   void initState() {
@@ -689,15 +637,7 @@ class _OnlinePayoutScreenState extends State<OnlinePayoutScreen> {
     _load();
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefKey);
-    if (raw != null && mounted) {
-      try {
-        setState(() => _payouts = (jsonDecode(raw) as List).cast<Map<String, dynamic>>());
-      } catch (_) {}
-    }
-  }
+  Future<void> _load() async {}
 
   Future<void> _requestPayout() async {
     final avail = PartnerFinanceService.priyodealSettlementNet;
@@ -748,26 +688,7 @@ class _OnlinePayoutScreenState extends State<OnlinePayoutScreen> {
       ),
     );
     if (ok == true && mounted) {
-      final reqAmt = double.tryParse(amtCtrl.text.trim()) ?? 0;
-      setState(() {
-        _payouts.insert(0, {
-          'id': 'PAY-${DateTime.now().millisecondsSinceEpoch.toString().substring(9)}',
-          'method': method,
-          'amount': reqAmt,
-          'status': 'প্রক্রিয়াধীন',
-          'date': 'আজ',
-        });
-      });
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefKey, jsonEncode(_payouts));
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${PartnerFinanceService.formatTaka(reqAmt)} উত্তোলনের অনুরোধ ($method) পাঠানো হয়েছে!'),
-            backgroundColor: PartnerTheme.primaryEmerald,
-          ),
-        );
-      }
+      ApiService.showNotice(ApiPendingException().message);
     }
   }
 
@@ -876,29 +797,7 @@ class OnlineReviewsScreen extends StatefulWidget {
 }
 
 class _OnlineReviewsScreenState extends State<OnlineReviewsScreen> {
-  final List<Map<String, dynamic>> _reviews = [
-    {
-      'customer': 'তানভীর আহমেদ',
-      'rating': 5,
-      'product': 'মিনিকেট প্রিমিয়াম চাল (২৫ কেজি)',
-      'comment': 'খুব দ্রুত ডেলিভারি পেয়েছি, পণ্যের মান দারুণ!',
-      'reply': 'ধন্যবাদ ভাই! আবার অর্ডার করবেন।',
-    },
-    {
-      'customer': 'সাদিয়া ইসলাম',
-      'rating': 5,
-      'product': 'রূপচাঁদা সয়াবিন তেল (৫ লিটার)',
-      'comment': 'প্যাকেজিং ভালো ছিল, দামও বাজারের চেয়ে কম।',
-      'reply': '',
-    },
-    {
-      'customer': 'রাকিবুল হাসান',
-      'rating': 4,
-      'product': 'ভিশন রাইস কুকার',
-      'comment': 'পণ্য ভালো কাজ করছে, ডেলিভারি একটু দেরি হয়েছিল।',
-      'reply': '',
-    },
-  ];
+  final List<Map<String, dynamic>> _reviews = [];
 
   Future<void> _replyDialog(int index) async {
     final ctrl = TextEditingController(text: _reviews[index]['reply'] as String);
@@ -959,7 +858,7 @@ class _OnlineReviewsScreenState extends State<OnlineReviewsScreen> {
                 const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('৪.৮ ★',
+                    Text('০ ★',
                         style: TextStyle(
                             fontSize: 28, fontWeight: FontWeight.w900, color: Color(0xFFB45309))),
                     Text('অনলাইন শপ রেটিং',
@@ -1072,7 +971,7 @@ class OnlineAnalyticsScreen extends StatelessWidget {
             icon: const Icon(Icons.picture_as_pdf_outlined, color: PartnerTheme.dangerRose),
             onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('অনলাইন বিক্রয় রিপোর্ট PDF ডাউনলোড হয়েছে!'),
+                content: Text('PDF রিপোর্টের API এখনো আসেনি (API pending)'),
                 backgroundColor: PartnerTheme.primaryBlue,
               ),
             ),
@@ -1082,7 +981,7 @@ class OnlineAnalyticsScreen extends StatelessWidget {
             icon: const Icon(Icons.table_chart_outlined, color: PartnerTheme.primaryEmerald),
             onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('অনলাইন বিক্রয় রিপোর্ট Excel ডাউনলোড হয়েছে!'),
+                content: Text('Excel রিপোর্টের API এখনো আসেনি (API pending)'),
                 backgroundColor: PartnerTheme.primaryEmerald,
               ),
             ),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
+import '../services/calc.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/product_image_thumb.dart';
@@ -47,23 +49,21 @@ class _PosCheckoutScreenState extends State<PosCheckoutScreen> {
 
   double _unitPrice(BusinessProduct p) => _customSellPrices[p.id] ?? p.sellPrice;
 
-  double get _subtotal {
-    double sum = 0;
-    widget.cart.forEach((id, qty) {
-      final idx = PartnerFinanceService.products.indexWhere((p) => p.id == id);
-      if (idx != -1) sum += _unitPrice(PartnerFinanceService.products[idx]) * qty;
-    });
-    return sum;
-  }
+  double get _subtotal => Calc.subtotal(widget.cart.entries.map((e) {
+        final idx =
+            PartnerFinanceService.products.indexWhere((p) => p.id == e.key);
+        return (
+          price: idx == -1 ? 0.0 : _unitPrice(PartnerFinanceService.products[idx]),
+          qty: e.value.toDouble(),
+        );
+      }));
 
   double get _computedDiscountTaka {
     if (!_showDiscount) return 0.0;
     final raw = double.tryParse(_discountCtrl.text.trim()) ?? 0.0;
     if (raw <= 0) return 0.0;
-    if (_isPercentDiscount) {
-      return ((_subtotal * raw.clamp(0, 100)) / 100.0).clamp(0.0, _subtotal);
-    }
-    return raw.clamp(0.0, _subtotal);
+    return Calc.discountTaka(
+        subtotal: _subtotal, value: raw, isPercent: _isPercentDiscount);
   }
 
   double get _computedDeliveryCharge {
@@ -71,7 +71,10 @@ class _PosCheckoutScreenState extends State<PosCheckoutScreen> {
     return (double.tryParse(_deliveryChargeCtrl.text.trim()) ?? 0.0).clamp(0.0, 999999.0);
   }
 
-  double get _grandTotal => (_subtotal - _computedDiscountTaka + _computedDeliveryCharge).clamp(0.0, 99999999.0);
+  double get _grandTotal => Calc.grandTotal(
+      subtotal: _subtotal,
+      discount: _computedDiscountTaka,
+      delivery: _computedDeliveryCharge);
 
   void _syncPaidDefault() {
     if (_payMode == 'paid') {
@@ -244,7 +247,8 @@ class _PosCheckoutScreenState extends State<PosCheckoutScreen> {
     final deliveryCharge = _computedDeliveryCharge;
     final total = _grandTotal;
     final paid = double.tryParse(_paidCtrl.text.trim()) ?? 0.0;
-    final due = (total - paid).clamp(0.0, 99999999.0);
+    final due = Calc.due(total: total, paid: paid);
+    final change = Calc.change(total: total, paid: paid);
 
     return Scaffold(
       appBar: AppBar(
@@ -771,9 +775,9 @@ class _PosCheckoutScreenState extends State<PosCheckoutScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('বাকি থাকবে', style: TextStyle(fontSize: 11, color: mutedCol)),
+                          Text(change > 0 ? 'ফেরত দিতে হবে' : 'বাকি থাকবে', style: TextStyle(fontSize: 11, color: mutedCol)),
                           Text(
-                            PartnerFinanceService.formatTaka(due),
+                            PartnerFinanceService.formatTaka(change > 0 ? change : due),
                             style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: due > 0 ? PartnerTheme.dangerRose : PartnerTheme.primaryEmerald),
                           ),
                         ],
@@ -921,7 +925,9 @@ class _PosCheckoutScreenState extends State<PosCheckoutScreen> {
                         };
                       }).toList();
 
-                      final inv = await PartnerFinanceService.addSale(
+                      BusinessSaleInvoice inv;
+                      try {
+                        inv = await PartnerFinanceService.addSale(
                         customerName: cname,
                         customerPhone: cphone,
                         items: saleItems,
@@ -934,9 +940,13 @@ class _PosCheckoutScreenState extends State<PosCheckoutScreen> {
                         paymentMethod: _selectedAccount != null
                             ? _selectedAccount!.name
                             : (_accType == 'cash' ? 'ক্যাশ' : (_accType == 'mfs' ? 'মোবাইল ব্যাংকিং' : 'ব্যাংক')),
-                        accountType: _accType,
-                        accountId: _selectedAccount?.id,
-                      );
+                          accountType: _accType,
+                          accountId: _selectedAccount?.id,
+                        );
+                      } on ApiException catch (e) {
+                        ApiService.showNotice(e.message);
+                        return;
+                      }
 
                       if (!context.mounted) return;
                       Navigator.pop(context, {

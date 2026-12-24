@@ -3,99 +3,76 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:priyodeal_partner/screens/auth_screens.dart';
+import 'package:priyodeal_partner/services/api_service.dart';
 import 'package:priyodeal_partner/services/auth_service.dart';
+
+import 'api_mock.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     authLanguageNotifier.value = AppLanguage.en;
+    ApiService.debugClient = ApiMock().client;
+    await ApiService.setToken(null);
   });
 
-  test(
-    'register, duplicate check, login, wrong password, reset, logout',
-    () async {
-      expect(
-        await AuthService.register(
-          name: 'Rabby Islam',
-          phone: '+8801712345678',
-          email: 'Rabby@Example.com',
-          password: 'secret1',
-        ),
-        isNull,
-      );
-      expect((await AuthService.currentAccount())?.email, 'rabby@example.com');
+  test('register pending, login, profile, OTP reset, logout (API)', () async {
+    final msg = await AuthService.register(
+      name: 'Rabby Islam',
+      phone: '+8801712345678',
+      email: 'Rabby@Example.com',
+      password: 'secret1',
+      shopName: 'Rabby Shop',
+      businessCategoryId: 1,
+    );
+    expect(msg, contains('Pending'));
+    // Pending account is NOT logged in.
+    expect(await AuthService.currentAccount(), isNull);
 
-      expect(
-        await AuthService.register(
-          name: 'Other',
-          phone: '01812345678',
-          email: 'rabby@example.com',
-          password: 'secret1',
-        ),
-        AuthError.duplicateEmail,
-      );
-      expect(
-        await AuthService.register(
-          name: 'Other',
-          phone: '01712345678',
-          email: 'other@example.com',
-          password: 'secret1',
-        ),
-        AuthError.duplicatePhone,
-      );
+    await expectLater(
+      AuthService.register(
+        name: 'Other',
+        phone: '01812345678',
+        email: 'test@priyodeal.com',
+        password: 'secret1',
+        shopName: 'X',
+        businessCategoryId: 2,
+      ),
+      throwsA(isA<ApiException>()),
+    );
+    await expectLater(
+      AuthService.login(identifier: '01712345678', password: 'wrong1'),
+      throwsA(isA<ApiException>()),
+    );
+    final acc = await AuthService.login(
+      identifier: '01712345678',
+      password: 'secret1',
+    );
+    expect(acc.email, 'test@priyodeal.com');
+    expect((await AuthService.currentAccount())?.shopName, 'Test Shop');
 
-      await AuthService.logout();
-      expect(await AuthService.currentAccount(), isNull);
-      expect(
-        await AuthService.login(
-          identifier: '01712345678',
-          password: 'wrong-pass',
-        ),
-        AuthError.wrongPassword,
-      );
-      expect(
-        await AuthService.login(
-          identifier: 'nobody@example.com',
-          password: 'secret1',
-        ),
-        AuthError.accountNotFound,
-      );
-      expect(
-        await AuthService.login(
-          identifier: 'rabby@example.com',
-          password: 'secret1',
-        ),
-        isNull,
-      );
+    final updated = await AuthService.updateProfile(
+      name: 'Test Partner',
+      phone: '01712345678',
+      email: 'test@priyodeal.com',
+      shopName: 'New Shop',
+      address: 'Faridpur',
+    );
+    expect(updated.shopName, 'New Shop');
 
-      expect(
-        await AuthService.resetPassword(
-          email: 'rabby@example.com',
-          phone: '01912345678',
-          newPassword: 'newpass1',
-        ),
-        AuthError.identityMismatch,
-      );
-      expect(
-        await AuthService.resetPassword(
-          email: 'rabby@example.com',
-          phone: '01712345678',
-          newPassword: 'newpass1',
-        ),
-        isNull,
-      );
-      await AuthService.logout();
-      expect(
-        await AuthService.login(
-          identifier: '01712345678',
-          password: 'newpass1',
-        ),
-        isNull,
-      );
-    },
-  );
+    await AuthService.forgotRequest('test@priyodeal.com');
+    await expectLater(
+      AuthService.forgotVerify('test@priyodeal.com', '000000'),
+      throwsA(isA<ApiException>()),
+    );
+    await AuthService.forgotVerify('test@priyodeal.com', '123456');
+    await AuthService.forgotReset('test@priyodeal.com', '123456', 'newpass1');
+
+    await AuthService.logout();
+    expect(await AuthService.currentAccount(), isNull);
+  });
 
   test('language choice persists', () async {
     await AuthService.setLanguage(AppLanguage.bn);
@@ -146,8 +123,17 @@ void main() {
     await tester.ensureVisible(find.text('Forget password?'));
     await tester.tap(find.text('Forget password?'));
     await tester.pumpAndSettle();
-    expect(find.text('New password'), findsOneWidget);
-    expect(find.text('Reset password'), findsOneWidget);
+    // Step 1: email -> Send OTP (new password appears at step 3).
+    expect(find.text('Send OTP'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('forget-email')),
+      'test@priyodeal.com',
+    );
+    await tester.ensureVisible(find.text('Send OTP'));
+    await tester.tap(find.text('Send OTP'));
+    await tester.pumpAndSettle();
+    expect(find.text('OTP code'), findsOneWidget);
+    expect(find.text('Verify OTP'), findsOneWidget);
   });
 
   testWidgets('auth gate shows login when logged out', (tester) async {

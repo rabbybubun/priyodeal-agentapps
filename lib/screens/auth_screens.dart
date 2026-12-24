@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../widgets/business_category_dropdown.dart';
 import 'main_navigation_screen.dart';
 
 const _brand = Color(0xFF0047AB);
@@ -358,16 +360,19 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submit(AuthStrings strings) async {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
-    final error = await AuthService.login(
-      identifier: _identifier.text,
-      password: _password.text,
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (error != null) {
-      _showMessage(context, strings.error(error));
+    try {
+      await AuthService.login(
+        identifier: _identifier.text,
+        password: _password.text,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _showMessage(context, e.message);
       return;
     }
+    if (!mounted) return;
+    setState(() => _busy = false);
     _showMessage(context, strings.welcomeBack);
     _goHome(context);
   }
@@ -452,14 +457,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _email = TextEditingController();
+  final _shop = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
+  int? _businessCategoryId;
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _email, _password, _confirm]) {
+    for (final c in [_name, _phone, _email, _shop, _password, _confirm]) {
       c.dispose();
     }
     super.dispose();
@@ -468,19 +475,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _submit(AuthStrings strings) async {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
-    final error = await AuthService.register(
-      name: _name.text,
-      phone: _phone.text,
-      email: _email.text,
-      password: _password.text,
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (error != null) {
-      _showMessage(context, strings.error(error));
+    String message;
+    try {
+      message = await AuthService.register(
+        name: _name.text,
+        phone: _phone.text,
+        email: _email.text,
+        password: _password.text,
+        shopName: _shop.text,
+        businessCategoryId: _businessCategoryId!,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _showMessage(context, e.message);
       return;
     }
-    _goHome(context);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    // Account is pending admin approval — do not enter the app.
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text(strings.pendingTitle),
+        content: Text('${strings.pendingBody}\n\n$message'),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(strings.ok),
+          ),
+        ],
+      ),
+    );
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -526,6 +554,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(s.email, Icons.email_outlined),
                   validator: (v) => _emailValidator(s, v),
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  key: const ValueKey('register-shop'),
+                  controller: _shop,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration(
+                    s.shopName,
+                    Icons.storefront_outlined,
+                  ),
+                  validator: (v) =>
+                      (v ?? '').trim().isEmpty ? s.shopNameRequired : null,
+                ),
+                const SizedBox(height: 14),
+                BusinessCategoryDropdown(
+                  bn: s.bn,
+                  authStyle: true,
+                  selectedId: _businessCategoryId,
+                  onChanged: (value) =>
+                      setState(() => _businessCategoryId = value),
                 ),
                 const SizedBox(height: 14),
                 _passwordField(
@@ -576,15 +624,16 @@ class ForgetPasswordScreen extends StatefulWidget {
 class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
-  final _phone = TextEditingController();
+  final _otp = TextEditingController();
   final _newPassword = TextEditingController();
   final _confirm = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
+  int _step = 0; // 0 email -> 1 OTP -> 2 new password
 
   @override
   void dispose() {
-    for (final c in [_email, _phone, _newPassword, _confirm]) {
+    for (final c in [_email, _otp, _newPassword, _confirm]) {
       c.dispose();
     }
     super.dispose();
@@ -593,17 +642,35 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
   Future<void> _submit(AuthStrings strings) async {
     if (!_form.currentState!.validate()) return;
     setState(() => _busy = true);
-    final error = await AuthService.resetPassword(
-      email: _email.text,
-      phone: _phone.text,
-      newPassword: _newPassword.text,
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (error != null) {
-      _showMessage(context, strings.error(error));
+    try {
+      if (_step == 0) {
+        await AuthService.forgotRequest(_email.text);
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _step = 1;
+        });
+        _showMessage(context, strings.otpSent);
+        return;
+      }
+      if (_step == 1) {
+        await AuthService.forgotVerify(_email.text, _otp.text);
+        if (!mounted) return;
+        setState(() {
+          _busy = false;
+          _step = 2;
+        });
+        return;
+      }
+      await AuthService.forgotReset(_email.text, _otp.text, _newPassword.text);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      _showMessage(context, e.message);
       return;
     }
+    if (!mounted) return;
+    setState(() => _busy = false);
     _showMessage(context, strings.resetDone);
     Navigator.of(context).pop();
   }
@@ -631,36 +698,43 @@ class _ForgetPasswordScreenState extends State<ForgetPasswordScreen> {
                   decoration: _decoration(s.email, Icons.email_outlined),
                   validator: (v) => _emailValidator(s, v),
                 ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  key: const ValueKey('forget-phone'),
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  textInputAction: TextInputAction.next,
-                  decoration: _decoration(s.mobile, Icons.phone_outlined),
-                  validator: (v) => _phoneValidator(s, v),
-                ),
-                const SizedBox(height: 14),
-                _passwordField(
-                  controller: _newPassword,
-                  label: s.newPassword,
-                  obscure: _obscure,
-                  toggleObscure: () => setState(() => _obscure = !_obscure),
-                  strings: s,
-                ),
-                const SizedBox(height: 14),
-                _passwordField(
-                  controller: _confirm,
-                  label: s.confirmNewPassword,
-                  obscure: _obscure,
-                  toggleObscure: () => setState(() => _obscure = !_obscure),
-                  strings: s,
-                  validator: (v) =>
-                      v != _newPassword.text ? s.passwordMismatch : null,
-                ),
+                if (_step >= 1) ...[
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    key: const ValueKey('forget-otp'),
+                    controller: _otp,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration(s.otp, Icons.pin_outlined),
+                    validator: (v) =>
+                        (v ?? '').trim().isEmpty ? s.otpRequired : null,
+                  ),
+                ],
+                if (_step >= 2) ...[
+                  const SizedBox(height: 14),
+                  _passwordField(
+                    controller: _newPassword,
+                    label: s.newPassword,
+                    obscure: _obscure,
+                    toggleObscure: () => setState(() => _obscure = !_obscure),
+                    strings: s,
+                  ),
+                  const SizedBox(height: 14),
+                  _passwordField(
+                    controller: _confirm,
+                    label: s.confirmNewPassword,
+                    obscure: _obscure,
+                    toggleObscure: () => setState(() => _obscure = !_obscure),
+                    strings: s,
+                    validator: (v) =>
+                        v != _newPassword.text ? s.passwordMismatch : null,
+                  ),
+                ],
                 const SizedBox(height: 20),
                 _primaryButton(
-                  label: s.resetButton,
+                  label: _step == 0
+                      ? s.sendOtp
+                      : (_step == 1 ? s.verifyOtp : s.resetButton),
                   busy: _busy,
                   onPressed: () => _submit(s),
                 ),

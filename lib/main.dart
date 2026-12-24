@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'theme/app_theme.dart';
+import 'services/api_service.dart';
 import 'services/auth_service.dart';
 import 'services/finance_service.dart';
 import 'screens/auth_screens.dart';
@@ -33,6 +34,7 @@ class PriyoDealPartnerApp extends StatelessWidget {
       valueListenable: themeNotifier,
       builder: (context, currentMode, _) {
         return MaterialApp(
+          scaffoldMessengerKey: ApiService.messengerKey,
           title: 'PriyoDeal Partner — Merchant ERP',
           debugShowCheckedModeBanner: false,
           theme: PartnerTheme.lightTheme,

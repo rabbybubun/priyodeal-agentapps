@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/product_image_thumb.dart';
@@ -112,7 +113,8 @@ class _BusinessInventoryScreenState extends State<BusinessInventoryScreen> {
                   final s = double.tryParse(sellCtrl.text.trim());
                   final st = double.tryParse(stockCtrl.text.trim());
                   if (b == null || s == null || s <= 0) return;
-                  await PartnerFinanceService.updateProduct(p, buyPrice: b, sellPrice: s, stock: st);
+                  final ok = await PartnerFinanceService.updateProduct(p, buyPrice: b, sellPrice: s, stock: st);
+                  if (!ok) return;
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
                     setState(() {});
@@ -140,7 +142,7 @@ class _BusinessInventoryScreenState extends State<BusinessInventoryScreen> {
       ),
     );
     if (entry == null) return;
-    await PartnerFinanceService.addQuickProduct(
+    final ok = await PartnerFinanceService.addQuickProduct(
       name: (entry['name'] ?? '').toString(),
       unit: (entry['unit'] ?? 'পিস').toString(),
       buyPrice: (entry['buyPrice'] as num?)?.toDouble() ?? 0,
@@ -150,7 +152,7 @@ class _BusinessInventoryScreenState extends State<BusinessInventoryScreen> {
       sku: entry['sku']?.toString(),
       imageAsset: entry['imageAsset']?.toString(),
     );
-    if (mounted) {
+    if (mounted && ok) {
       setState(() {});
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -486,16 +488,30 @@ class _BusinessInventoryScreenState extends State<BusinessInventoryScreen> {
                               children: [
                                 InkWell(
                                   onTap: () async {
-                                    setState(() => p.stock = (p.stock - 1).clamp(0, 999999));
-                                    await PartnerFinanceService.save();
+                                    try {
+                                      await PartnerFinanceService.updateProduct(p,
+                                          buyPrice: p.buyPrice,
+                                          sellPrice: p.sellPrice,
+                                          stock: (p.stock - 1).clamp(0, 999999));
+                                    } catch (e) {
+                                      ApiService.showNotice(e.toString());
+                                    }
+                                    if (mounted) setState(() {});
                                   },
                                   child: const Icon(Icons.remove_circle_outline_rounded, size: 22, color: PartnerTheme.dangerRose),
                                 ),
                                 const SizedBox(width: 8),
                                 InkWell(
                                   onTap: () async {
-                                    setState(() => p.stock += 5);
-                                    await PartnerFinanceService.save();
+                                    try {
+                                      await PartnerFinanceService.updateProduct(p,
+                                          buyPrice: p.buyPrice,
+                                          sellPrice: p.sellPrice,
+                                          stock: p.stock + 5);
+                                    } catch (e) {
+                                      ApiService.showNotice(e.toString());
+                                    }
+                                    if (mounted) setState(() {});
                                   },
                                   child: const Icon(Icons.add_circle_outline_rounded, size: 22, color: PartnerTheme.primaryEmerald),
                                 ),
@@ -569,13 +585,7 @@ class _StockTransferScreenState extends State<StockTransferScreen> {
       transferCost: double.tryParse(_costCtrl.text.trim()) ?? 0,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('শাখা স্টক ট্রান্সফার সম্পন্ন হয়েছে!'),
-        backgroundColor: PartnerTheme.primaryEmerald,
-      ),
-    );
-    Navigator.pop(context, true);
+    setState(() => _saving = false);
   }
 
   @override

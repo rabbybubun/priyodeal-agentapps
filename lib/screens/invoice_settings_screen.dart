@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../services/api_service.dart';
+import '../services/auth_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 
@@ -19,11 +20,11 @@ class InvoiceSettings {
   static bool showSignature = false;
   static bool showFooterNote = true;
 
-  static String shopPhone = '01322905828';
+  static String shopPhone = '';
   static String shopPhone2 = '';
-  static String shopEmail = 'partner@priyodeal.com';
-  static String shopAddress = 'মিরপুর, ঢাকা - ১২১৬';
-  static String shopWebsite = 'www.priyodeal.com';
+  static String shopEmail = '';
+  static String shopAddress = '';
+  static String shopWebsite = '';
   static String footerNote = 'ধন্যবাদ, আবার আসবেন!';
   static String defaultPaperSize = 'auto'; // 'auto' | 'a5' | 'a4'
 
@@ -32,53 +33,20 @@ class InvoiceSettings {
 
   static Future<void> load() async {
     if (_loaded) return;
-    final prefs = await SharedPreferences.getInstance();
-    showLogo = prefs.getBool('inv_show_logo') ?? true;
-    showBusinessName = prefs.getBool('inv_show_biz_name') ?? true;
-    showPhone1 = prefs.getBool('inv_show_phone1') ?? true;
-    showPhone2 = prefs.getBool('inv_show_phone2') ?? false;
-    showEmail = prefs.getBool('inv_show_email') ?? false;
-    showAddress = prefs.getBool('inv_show_address') ?? true;
-    showWebsite = prefs.getBool('inv_show_website') ?? false;
-    showCustomerInfo = prefs.getBool('inv_show_customer') ?? true;
-    showDiscount = prefs.getBool('inv_show_discount') ?? true;
-    showDeliveryCharge = prefs.getBool('inv_show_delivery') ?? true;
-    showPaymentSummary = prefs.getBool('inv_show_payment') ?? true;
-    showSignature = prefs.getBool('inv_show_signature') ?? false;
-    showFooterNote = prefs.getBool('inv_show_footer') ?? true;
-    shopPhone = prefs.getString('inv_shop_phone') ?? '01322905828';
-    shopPhone2 = prefs.getString('inv_shop_phone2') ?? '';
-    shopEmail = prefs.getString('inv_shop_email') ?? 'partner@priyodeal.com';
-    shopAddress = prefs.getString('inv_shop_address') ?? 'মিরপুর, ঢাকা - ১২১৬';
-    shopWebsite = prefs.getString('inv_shop_website') ?? 'www.priyodeal.com';
-    footerNote = prefs.getString('inv_footer_note') ?? 'ধন্যবাদ, আবার আসবেন!';
-    defaultPaperSize = prefs.getString('inv_paper_size') ?? 'auto';
+    final acc = AuthService.cachedAccount;
+    if (acc != null) {
+      shopPhone = acc.phone;
+      shopEmail = acc.email;
+      shopAddress = acc.address;
+    }
     _loaded = true;
   }
 
   static Future<void> save() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('inv_show_logo', showLogo);
-    await prefs.setBool('inv_show_biz_name', showBusinessName);
-    await prefs.setBool('inv_show_phone1', showPhone1);
-    await prefs.setBool('inv_show_phone2', showPhone2);
-    await prefs.setBool('inv_show_email', showEmail);
-    await prefs.setBool('inv_show_address', showAddress);
-    await prefs.setBool('inv_show_website', showWebsite);
-    await prefs.setBool('inv_show_customer', showCustomerInfo);
-    await prefs.setBool('inv_show_discount', showDiscount);
-    await prefs.setBool('inv_show_delivery', showDeliveryCharge);
-    await prefs.setBool('inv_show_payment', showPaymentSummary);
-    await prefs.setBool('inv_show_signature', showSignature);
-    await prefs.setBool('inv_show_footer', showFooterNote);
-    await prefs.setString('inv_shop_phone', shopPhone);
-    await prefs.setString('inv_shop_phone2', shopPhone2);
-    await prefs.setString('inv_shop_email', shopEmail);
-    await prefs.setString('inv_shop_address', shopAddress);
-    await prefs.setString('inv_shop_website', shopWebsite);
-    await prefs.setString('inv_footer_note', footerNote);
-    await prefs.setString('inv_paper_size', defaultPaperSize);
+    // No invoice-settings endpoint: values apply this session only.
     _loaded = true;
+    ApiService.showNotice(
+        'ইনভয়েস সেটিংসের API এখনো আসেনি — এই সেশনের জন্যই প্রযোজ্য (API pending)');
   }
 }
 
@@ -141,7 +109,7 @@ class _InvoiceSettingsScreenState extends State<InvoiceSettingsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('ইনভয়েস সেটআপ সংরক্ষণ হয়েছে — ক্রয় ও বিক্রয়ের সব ভাউচারে স্বয়ংক্রিয়ভাবে যুক্ত হবে!'),
+        content: Text('ইনভয়েস সেটিংস এই সেশনে প্রযোজ্য — সার্ভারে সংরক্ষণের API এখনো আসেনি'),
         backgroundColor: PartnerTheme.primaryEmerald,
       ),
     );
