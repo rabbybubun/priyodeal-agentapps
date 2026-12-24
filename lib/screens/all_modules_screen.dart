@@ -5,13 +5,6 @@ import '../services/auth_service.dart';
 import '../services/business_category_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
-import 'business_profile_screen.dart';
-import 'partner_application_screen.dart';
-import 'personal_budget_screen.dart';
-import 'personal_services_screens.dart';
-import 'profit_loss_report_screen.dart';
-import 'sales_ledger_screen.dart';
-import 'staff_report_screen.dart';
 import 'super_admin_structure_screen.dart';
 
 class AllModulesScreen extends StatelessWidget {
@@ -99,7 +92,7 @@ class AllModulesScreen extends StatelessWidget {
                             : 'PriyoDeal Merchant ERP',
                         style: TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           fontSize: 15,
                         ),
                       ),
@@ -252,6 +245,12 @@ class AllModulesScreen extends StatelessWidget {
 
           _section('অতিরিক্ত সুবিধা', mutedCol, cardBg, borderCol, [
             _ModItem(
+              Icons.admin_panel_settings_rounded,
+              'Super Admin',
+              PartnerTheme.primaryBlue,
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SuperAdminStructureScreen())),
+            ),
+            _ModItem(
               Icons.checklist_rounded,
               'ব্যবসার নোট',
               PartnerTheme.warningAmber,
@@ -285,14 +284,6 @@ class AllModulesScreen extends StatelessWidget {
               },
               feature: 'sync',
             ),
-            _ModItem(Icons.storefront_rounded, 'ব্যবসার প্রোফাইল', PartnerTheme.primaryIndigo, () { final account = AuthService.cachedAccount; if (account == null) return; Navigator.of(context).push(MaterialPageRoute(builder: (_) => BusinessProfileScreen(account: account))); }),
-            _ModItem(Icons.handshake_rounded, 'পার্টনার আবেদন', PartnerTheme.primaryEmerald, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PartnerApplicationScreen()))),
-            _ModItem(Icons.savings_rounded, 'ব্যক্তিগত বাজেট', PartnerTheme.accentTeal, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PersonalBudgetScreen()))),
-            _ModItem(Icons.local_offer_rounded, 'পার্সোনাল ডিল ও সার্ভিস', PartnerTheme.warningAmber, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PersonalDealsTabScreen()))),
-            _ModItem(Icons.trending_up_rounded, 'লাভ-লোকসান রিপোর্ট', PartnerTheme.primaryIndigo, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfitLossReportScreen()))),
-            _ModItem(Icons.receipt_long_rounded, 'বিক্রয় লেজার', PartnerTheme.primaryEmerald, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesLedgerScreen()))),
-            _ModItem(Icons.badge_rounded, 'কর্মচারী রিপোর্ট', const Color(0xFF475569), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffReportScreen()))),
-            _ModItem(Icons.admin_panel_settings_rounded, 'Super Admin Structure', PartnerTheme.navyBlue, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SuperAdminStructureScreen()))),
           ]),
         ],
       ),
@@ -345,7 +336,7 @@ class AllModulesScreen extends StatelessWidget {
       padding: const EdgeInsets.only(left: 4, bottom: 8),
       child: Text(
         title,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: col),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: col),
       ),
     );
   }

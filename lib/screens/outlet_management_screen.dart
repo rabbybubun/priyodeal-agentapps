@@ -25,7 +25,7 @@ class _OutletManagementScreenState extends State<OutletManagementScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           isEdit ? 'শাখার তথ্য এডিট করুন' : 'নতুন শাখা / আউটলেট যোগ করুন',
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -80,7 +80,7 @@ class _OutletManagementScreenState extends State<OutletManagementScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('শাখা ও আউটলেট', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+        title: const Text('শাখা ও আউটলেট', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
       ),
       body: ListView.separated(
         physics: const BouncingScrollPhysics(),
@@ -123,7 +123,7 @@ class _OutletManagementScreenState extends State<OutletManagementScreen> {
                         children: [
                           Text(
                             outlet.name,
-                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -161,7 +161,7 @@ class _OutletManagementScreenState extends State<OutletManagementScreen> {
         backgroundColor: const Color(0xFF0A3D7A),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_business_rounded),
-        label: const Text('নতুন শাখা যোগ করুন', style: TextStyle(fontWeight: FontWeight.w800)),
+        label: const Text('নতুন শাখা যোগ করুন', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
     );
   }

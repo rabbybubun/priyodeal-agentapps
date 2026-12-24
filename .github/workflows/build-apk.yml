@@ -20,5 +20,5 @@ jobs:
       - run: flutter build apk --release --target-platform android-arm64
       - uses: actions/upload-artifact@v4
         with:
-          name: PriyoDeal-1.0.3+7-arm64
+          name: PriyoDeal-1.0.5+9-arm64
           path: build/app/outputs/flutter-apk/app-release.apk

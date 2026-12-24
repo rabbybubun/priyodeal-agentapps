@@ -88,7 +88,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('বারকোড রিপোর্ট', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+        title: const Text('বারকোড রিপোর্ট', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
             tooltip: 'বারকোড স্ক্যানার',
@@ -187,7 +187,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
                         onTap: () => setState(() => _selectedIds.clear()),
                         child: const Text(
                           'সব বাছাই মুছুন',
-                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: PartnerTheme.primaryBlue),
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: PartnerTheme.primaryBlue),
                         ),
                       ),
                   ],
@@ -242,7 +242,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
                                   Expanded(
                                     child: Text(
                                       p.name,
-                                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -271,7 +271,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
                                     p.sku,
                                     style: const TextStyle(
                                       fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w600,
                                       letterSpacing: 1.0,
                                     ),
                                     maxLines: 1,
@@ -281,7 +281,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
                                     PartnerFinanceService.formatTaka(p.sellPrice),
                                     style: const TextStyle(
                                       fontSize: 11.5,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       color: PartnerTheme.primaryBlue,
                                     ),
                                   ),
@@ -310,7 +310,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
                     icon: const Icon(Icons.picture_as_pdf_rounded, size: 18, color: PartnerTheme.dangerRose),
                     label: Text(
                       'PDF সেভ (${PartnerFinanceService.toBn(selectedCount)})',
-                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: PartnerTheme.dangerRose),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: PartnerTheme.dangerRose),
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 13),
@@ -324,7 +324,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
                   child: ElevatedButton.icon(
                     onPressed: items.isEmpty ? null : () => _exportPdf(items, printNow: true),
                     icon: const Icon(Icons.print_rounded, size: 18),
-                    label: const Text('প্রিন্ট করুন', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                    label: const Text('প্রিন্ট করুন', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0A3D7A),
                       foregroundColor: Colors.white,

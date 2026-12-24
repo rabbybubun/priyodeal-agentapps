@@ -4,6 +4,7 @@ import '../models/models.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import 'purchase_expense_history_screen.dart';
+import 'dena_pawna_screen.dart';
 import 'supplier_catalog_screen.dart';
 import '../widgets/account_picker_sheet.dart';
 
@@ -158,75 +159,25 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   }
 
   Future<void> _addQuickSupplier() async {
-    final companyCtrl = TextEditingController();
-    final nameCtrl = TextEditingController();
-    final contactCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController();
-    final addressCtrl = TextEditingController();
-    final dueCtrl = TextEditingController(text: '0');
-
-    await showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('নতুন সাপ্লায়ার যোগ করুন', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: companyCtrl, autofocus: true, decoration: const InputDecoration(labelText: 'প্রতিষ্ঠানের নাম *', border: OutlineInputBorder(), isDense: true)),
-              const SizedBox(height: 8),
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'সাপ্লায়ারের নাম', border: OutlineInputBorder(), isDense: true)),
-              const SizedBox(height: 8),
-              TextField(controller: contactCtrl, decoration: const InputDecoration(labelText: 'সাপ্লাই দেওয়া ব্যক্তির নাম (ঐচ্ছিক)', border: OutlineInputBorder(), isDense: true)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: phoneCtrl,
-                keyboardType: TextInputType.phone,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(11),
-                ],
-                decoration: const InputDecoration(labelText: 'মোবাইল নম্বর (১১ ডিজিট)', border: OutlineInputBorder(), isDense: true),
-              ),
-              const SizedBox(height: 8),
-              TextField(controller: addressCtrl, decoration: const InputDecoration(labelText: 'ঠিকানা', border: OutlineInputBorder(), isDense: true)),
-              const SizedBox(height: 8),
-              TextField(controller: dueCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'পূর্বের বাকি (৳)', prefixText: '৳ ', border: OutlineInputBorder(), isDense: true)),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('বাতিল')),
-          ElevatedButton(
-            onPressed: () async {
-              final comp = companyCtrl.text.trim();
-              final sname = nameCtrl.text.trim();
-              if (comp.isEmpty && sname.isEmpty) return;
-              final displayName = comp.isNotEmpty && sname.isNotEmpty ? '$comp ($sname)' : (comp.isNotEmpty ? comp : sname);
-              final phoneParts = [
-                phoneCtrl.text.trim(),
-                if (contactCtrl.text.trim().isNotEmpty) 'প্রতিনিধি: ${contactCtrl.text.trim()}',
-                if (addressCtrl.text.trim().isNotEmpty) addressCtrl.text.trim(),
-              ];
-              await PartnerFinanceService.addParty(
-                type: 'supplier',
-                name: displayName,
-                phone: phoneParts.join(' • '),
-                openingDue: double.tryParse(dueCtrl.text.trim()) ?? 0,
-              );
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('যোগ করুন'),
-          ),
-        ],
+    final beforeIds = PartnerFinanceService.parties
+        .where((p) => p.type == 'supplier')
+        .map((p) => p.id)
+        .toSet();
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const AddMemberScreen(initialType: 'supplier'),
       ),
     );
-    final latest = PartnerFinanceService.parties.where((p) => p.type == 'supplier').toList();
-    if (latest.isNotEmpty && mounted) {
+    if (saved != true || !mounted) return;
+    final latest = PartnerFinanceService.parties
+        .where((p) => p.type == 'supplier')
+        .toList();
+    if (latest.isNotEmpty) {
+      final added = latest.where((p) => !beforeIds.contains(p.id)).firstOrNull ?? latest.first;
       setState(() {
-        _selectedSupplierId = latest.first.id;
-        _manualMode = !_supplierHasAppCatalog(latest.first);
+        _selectedSupplierId = added.id;
+        _manualMode = !_supplierHasAppCatalog(added);
       });
     }
   }
@@ -334,14 +285,20 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
 
     // STEP 0: Clean Supplier List First -> Tap a supplier to view/add their products
     if (_step == 0) {
+      final totalUnits = PartnerFinanceService.totalStockUnits;
+      final totalUnitsStr = totalUnits == totalUnits.roundToDouble()
+          ? PartnerFinanceService.toBn(totalUnits.round())
+          : PartnerFinanceService.toBn(totalUnits);
+      final totalStockVal = PartnerFinanceService.totalStockValue;
+
       return Scaffold(
         appBar: AppBar(
-          title: const Text('পণ্য ক্রয়', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+          title: const Text('পণ্য ক্রয়', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
           actions: [
             TextButton.icon(
               onPressed: _addQuickSupplier,
               icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
-              label: const Text('নতুন সাপ্লায়ার', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+              label: const Text('নতুন সাপ্লায়ার', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
             ),
             IconButton(
               icon: const Icon(Icons.history_rounded),
@@ -352,6 +309,159 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
         ),
         body: Column(
           children: [
+            // 2-Box Purchase Dashboard (মোট ক্রয়কৃত পণ্য | মোট ক্রয় মূল্য)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF0A3D7A), Color(0xFF1D4ED8)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x220A3D7A),
+                            blurRadius: 8,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.inventory_2_outlined,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Expanded(
+                                child: Text(
+                                  'মোট ক্রয়কৃত পণ্য',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            '$totalUnitsStr টি',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${PartnerFinanceService.toBn(PartnerFinanceService.products.length)}টি আইটেম স্টকে',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: Colors.white70,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFC2410C), Color(0xFFEA580C)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x22C2410C),
+                            blurRadius: 8,
+                            offset: Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.payments_outlined,
+                                  size: 15,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              const Expanded(
+                                child: Text(
+                                  'মোট ক্রয় মূল্য',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: Colors.white70,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            PartnerFinanceService.formatTaka(totalStockVal),
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 2),
+                          const Text(
+                            'বর্তমান ক্রয়কৃত স্টক মূল্য',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white70,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
               child: TextField(
@@ -375,7 +485,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                 children: [
                   Text(
                     'সাপ্লায়ার তালিকা (${PartnerFinanceService.toBn(filteredSupps.length)})',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: mutedCol),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: mutedCol),
                   ),
                   InkWell(
                     onTap: () => setState(() {
@@ -387,7 +497,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       child: Text(
                         'ম্যানুয়াল / নিজে লিখুন →',
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: PartnerTheme.primaryBlue),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: PartnerTheme.primaryBlue),
                       ),
                     ),
                   ),
@@ -444,7 +554,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                                   backgroundColor: PartnerTheme.primaryIndigo.withValues(alpha: 0.12),
                                   child: Text(
                                     s.name.isNotEmpty ? s.name.substring(0, 1) : 'স',
-                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: PartnerTheme.primaryIndigo),
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: PartnerTheme.primaryIndigo),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -452,7 +562,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(s.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800), maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      Text(s.name, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600), maxLines: 1, overflow: TextOverflow.ellipsis),
                                       const SizedBox(height: 2),
                                       Text(s.phone, style: TextStyle(fontSize: 11, color: mutedCol)),
                                     ],
@@ -467,7 +577,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                                     ),
                                     child: Text(
                                       'দেনা ${PartnerFinanceService.formatTaka(s.dueBalance.abs())}',
-                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: PartnerTheme.dangerRose),
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: PartnerTheme.dangerRose),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -491,7 +601,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => setState(() => _step = 0),
         ),
-        title: const Text('পণ্য ক্রয়', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+        title: const Text('পণ্য ক্রয়', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
         actions: [
           IconButton(
             icon: const Icon(Icons.history_rounded),
@@ -634,7 +744,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                                   Expanded(
                                     child: Text(
                                       'সাপ্লায়ারের পণ্য তালিকা দেখুন ও কার্ট করুন',
-                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: PartnerTheme.primaryBlue),
+                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: PartnerTheme.primaryBlue),
                                     ),
                                   ),
                                   Icon(Icons.chevron_right_rounded, color: PartnerTheme.primaryBlue),
@@ -661,7 +771,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                                         ],
                                       ),
                                     ),
-                                    Text(PartnerFinanceService.formatTaka(rate * q), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                                    Text(PartnerFinanceService.formatTaka(rate * q), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                                     IconButton(
                                       icon: const Icon(Icons.close, size: 16, color: Colors.grey),
                                       onPressed: () => setState(() {
@@ -757,7 +867,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                               return Row(
                                 children: [
                                   Expanded(child: Text('${it['name']} (${PartnerFinanceService.toBn(it['qty'])} × ${PartnerFinanceService.formatTaka(it['buyPrice'])})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-                                  Text(PartnerFinanceService.formatTaka((it['qty'] as double) * (it['buyPrice'] as double)), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900)),
+                                  Text(PartnerFinanceService.formatTaka((it['qty'] as double) * (it['buyPrice'] as double)), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                                   IconButton(
                                     icon: const Icon(Icons.close, size: 16),
                                     onPressed: () => setState(() {
@@ -907,14 +1017,14 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('মোট ক্রয় মূল্য', style: TextStyle(fontSize: 11, color: mutedCol)),
-                        Text(PartnerFinanceService.formatTaka(totalVal), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                        Text(PartnerFinanceService.formatTaka(totalVal), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700)),
                       ],
                     ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text('সাপ্লায়ার বাকি দেনা', style: TextStyle(fontSize: 11, color: mutedCol)),
-                        Text(PartnerFinanceService.formatTaka(dueVal), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: dueVal > 0 ? PartnerTheme.dangerRose : PartnerTheme.primaryEmerald)),
+                        Text(PartnerFinanceService.formatTaka(dueVal), style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: dueVal > 0 ? PartnerTheme.dangerRose : PartnerTheme.primaryEmerald)),
                       ],
                     ),
                   ],
@@ -926,7 +1036,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text('ক্রয় সংরক্ষণ ও স্টক আপডেট করুন ✓', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800)),
+                  child: const Text('ক্রয় সংরক্ষণ ও স্টক আপডেট করুন ✓', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
                 ),
               ],
             ),
@@ -952,7 +1062,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
           children: [
             Icon(icon, size: 15, color: active ? Colors.white : Colors.grey),
             const SizedBox(width: 5),
-            Flexible(child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: active ? Colors.white : Colors.grey), overflow: TextOverflow.ellipsis)),
+            Flexible(child: Text(label, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: active ? Colors.white : Colors.grey), overflow: TextOverflow.ellipsis)),
           ],
         ),
       ),
@@ -985,7 +1095,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
             label,
             style: TextStyle(
               fontSize: 11.5,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w600,
               color: active ? const Color(0xFF1D438A) : null,
             ),
             maxLines: 1,

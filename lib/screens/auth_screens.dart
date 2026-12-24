@@ -105,19 +105,23 @@ class _AuthScaffold extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.child,
+    this.isLoading = false,
   });
 
   final AuthStrings strings;
   final String title;
   final String subtitle;
   final Widget child;
+  final bool isLoading;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       backgroundColor: isDark ? null : const Color(0xFFF4F7FC),
-      body: SafeArea(
+      body: Stack(
+        children: [
+          SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -153,7 +157,7 @@ class _AuthScaffold extends StatelessWidget {
                       children: [
                         Image.asset(
                           'assets/images/app_logo.png',
-                          height: 96,
+                          height: 92,
                           fit: BoxFit.contain,
                           errorBuilder: (_, _, _) => const Icon(
                             Icons.handshake_rounded,
@@ -167,18 +171,18 @@ class _AuthScaffold extends StatelessWidget {
                           width: 72,
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [_brand, _accent],
+                              colors: [_brand, Color.fromARGB(255, 255, 0, 0)],
                             ),
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
                         const SizedBox(height: 12),
                         const Text(
-                          'PriyoDeal Partner',
+                          'প্রিয়ডিল অ্যাপ',
                           style: TextStyle(
                             color: _brand,
                             fontSize: 24,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -194,7 +198,7 @@ class _AuthScaffold extends StatelessWidget {
                   Text(
                     title,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: isDark ? null : _brand,
                     ),
                   ),
@@ -212,6 +216,77 @@ class _AuthScaffold extends StatelessWidget {
             ),
           ),
         ),
+      ),
+          if (isLoading)
+            Positioned.fill(
+              child: Container(
+                color: const Color(0xCC0A192F),
+                alignment: Alignment.center,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 32),
+                  padding: const EdgeInsets.fromLTRB(26, 26, 26, 24),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x330047AB),
+                        blurRadius: 28,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          const SizedBox(
+                            width: 84,
+                            height: 84,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 4,
+                              color: _brand,
+                            ),
+                          ),
+                          Image.asset(
+                            'assets/images/app_logo.png',
+                            height: 48,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.handshake_rounded,
+                              size: 40,
+                              color: _brand,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'প্রিয়ডিল অ্যাপ',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: _brand,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'আপনার অ্যাকাউন্ট যাচাই করা হচ্ছে...',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF475569),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -250,7 +325,7 @@ Widget _primaryButton({
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       textStyle: const TextStyle(
         fontSize: 16,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w600,
         fontFamilyFallback: ['NotoSansBengali'],
       ),
     ),
@@ -387,6 +462,7 @@ class _LoginScreenState extends State<LoginScreen> {
           strings: s,
           title: s.loginTitle,
           subtitle: s.loginSubtitle,
+          isLoading: _busy,
           child: Form(
             key: _form,
             child: Column(
@@ -458,18 +534,20 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _phone = TextEditingController();
   final _email = TextEditingController();
   final _shop = TextEditingController();
+  final _address = TextEditingController();
+  final _referral = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _obscure = true;
   bool _busy = false;
   int? _businessCategoryId;
-  String _accountType = 'business'; // 'personal' | 'business'
+  String _accountType = 'personal'; // 'personal' | 'business'
 
   bool get _isPersonal => _accountType == 'personal';
 
   @override
   void dispose() {
-    for (final c in [_name, _phone, _email, _shop, _password, _confirm]) {
+    for (final c in [_name, _phone, _email, _shop, _address, _referral, _password, _confirm]) {
       c.dispose();
     }
     super.dispose();
@@ -487,6 +565,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: _password.text,
         accountType: _accountType,
         shopName: _shop.text,
+        address: _address.text,
+        referralCode: _referral.text,
         businessCategoryId: _isPersonal ? null : _businessCategoryId,
       );
     } on ApiException catch (e) {
@@ -609,6 +689,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // 1. Account Type FIRST: ব্যক্তিগত অ্যাকাউন্ট | ব্যবসায় প্রতিষ্ঠান
+                _accountTypeSelector(s),
+                const SizedBox(height: 14),
+                // 2. For Business: Searchable Category FIRST
+                if (!_isPersonal) ...[
+                  BusinessCategoryDropdown(
+                    bn: s.bn,
+                    authStyle: true,
+                    selectedId: _businessCategoryId,
+                    onChanged: (value) =>
+                        setState(() => _businessCategoryId = value),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                // 3. Name
                 TextFormField(
                   key: const ValueKey('register-name'),
                   controller: _name,
@@ -620,7 +715,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   validator: (v) =>
                       (v ?? '').trim().length < 3 ? s.nameRequired : null,
                 ),
+                // 4. Business Name (Business only)
+                if (!_isPersonal) ...[
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    key: const ValueKey('register-shop'),
+                    controller: _shop,
+                    textInputAction: TextInputAction.next,
+                    decoration: _decoration(
+                      s.shopName,
+                      Icons.storefront_outlined,
+                    ),
+                    validator: (v) =>
+                        (v ?? '').trim().isEmpty ? s.shopNameRequired : null,
+                  ),
+                ],
                 const SizedBox(height: 14),
+                // 5. Phone
                 TextFormField(
                   key: const ValueKey('register-phone'),
                   controller: _phone,
@@ -630,6 +741,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   validator: (v) => _phoneValidator(s, v),
                 ),
                 const SizedBox(height: 14),
+                // 6. Email
                 TextFormField(
                   key: const ValueKey('register-email'),
                   controller: _email,
@@ -639,29 +751,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   validator: (v) => _emailValidator(s, v),
                 ),
                 const SizedBox(height: 14),
-                _accountTypeSelector(s),
-                if (!_isPersonal) ...[
-                const SizedBox(height: 14),
+                // 7. Address
                 TextFormField(
-                  key: const ValueKey('register-shop'),
-                  controller: _shop,
+                  key: const ValueKey('register-address'),
+                  controller: _address,
                   textInputAction: TextInputAction.next,
                   decoration: _decoration(
-                    s.shopName,
-                    Icons.storefront_outlined,
+                    s.address,
+                    Icons.location_on_outlined,
                   ),
-                  validator: (v) =>
-                      (v ?? '').trim().isEmpty ? s.shopNameRequired : null,
                 ),
                 const SizedBox(height: 14),
-                BusinessCategoryDropdown(
-                  bn: s.bn,
-                  authStyle: true,
-                  selectedId: _businessCategoryId,
-                  onChanged: (value) =>
-                      setState(() => _businessCategoryId = value),
+                // 8. Optional Referral Code
+                TextFormField(
+                  key: const ValueKey('register-referral'),
+                  controller: _referral,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.next,
+                  decoration: _decoration(
+                    s.referralCode,
+                    Icons.card_giftcard_outlined,
+                  ),
                 ),
-                ],
                 const SizedBox(height: 14),
                 _passwordField(
                   controller: _password,

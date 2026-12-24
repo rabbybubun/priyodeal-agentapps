@@ -69,32 +69,83 @@ class _CashBookScreenState extends State<CashBookScreen> {
 
   static const List<String> _categoryOptions = [
     'সব ক্যাটাগরি',
-    'বিক্রয় / আয়',
-    'পণ্য ক্রয়',
-    'দোকান খরচ',
-    'ফেরত (রিটার্ন)',
+    'ক্রয়',
+    'বিক্রয়',
+    'খরচ',
+    'ক্রয় ফেরত',
+    'বিক্রয় ফেরত',
     'ফান্ড ট্রান্সফার',
     'মালিকের উত্তোলন',
+    'অন্যান্য',
   ];
+
+  bool _isPurchaseReturn(LedgerTransaction t) {
+    final text = '${t.category} ${t.customerName} ${t.note}'.toLowerCase();
+    return (t.id.startsWith('RET-') || text.contains('ফেরত') || text.contains('return')) &&
+        (text.contains('ক্রয়') || text.contains('ক্রয়') || text.contains('সাপ্লায়ার') || text.contains('purchase'));
+  }
+
+  bool _isSaleReturn(LedgerTransaction t) {
+    final text = '${t.category} ${t.customerName} ${t.note}'.toLowerCase();
+    return (t.id.startsWith('RET-') || text.contains('ফেরত') || text.contains('return')) &&
+        !_isPurchaseReturn(t);
+  }
+
+  bool _isTransfer(LedgerTransaction t) {
+    final text = '${t.category} ${t.customerName} ${t.note}'.toLowerCase();
+    return t.id.startsWith('TRF-') || text.contains('ট্রান্সফার') || text.contains('transfer');
+  }
+
+  bool _isDrawings(LedgerTransaction t) => t.type == TransactionType.drawings;
+
+  bool _isPurchase(LedgerTransaction t) {
+    if (_isPurchaseReturn(t) || _isTransfer(t) || _isDrawings(t)) return false;
+    final text = '${t.category} ${t.customerName} ${t.note}'.toLowerCase();
+    return t.id.startsWith('PO-') ||
+        text.contains('ক্রয়') ||
+        text.contains('ক্রয়') ||
+        text.contains('সাপ্লায়ার') ||
+        text.contains('purchase');
+  }
+
+  bool _isSale(LedgerTransaction t) {
+    if (_isSaleReturn(t) || _isPurchaseReturn(t) || _isTransfer(t) || _isDrawings(t)) return false;
+    final text = '${t.category} ${t.customerName} ${t.note}'.toLowerCase();
+    return t.type == TransactionType.cashIn &&
+        (text.contains('বিক্র') || text.contains('sale') || text.contains('pos') || t.id.startsWith('INV-'));
+  }
+
+  bool _isExpense(LedgerTransaction t) {
+    if (_isPurchase(t) || _isPurchaseReturn(t) || _isSaleReturn(t) || _isTransfer(t) || _isDrawings(t)) {
+      return false;
+    }
+    return t.type == TransactionType.dueOut;
+  }
 
   bool _matchesCategory(LedgerTransaction t) {
     switch (_categoryFilter) {
-      case 'বিক্রয় / আয়':
-        return t.type == TransactionType.cashIn && !t.id.startsWith('TRF-');
-      case 'পণ্য ক্রয়':
-        return t.id.startsWith('PO-') || t.customerName.startsWith('ক্রয়') || t.note.contains('ক্রয়');
-      case 'দোকান খরচ':
-        return t.type == TransactionType.dueOut &&
-            !t.id.startsWith('PO-') &&
-            !t.id.startsWith('TRF-') &&
-            !t.id.startsWith('RET-') &&
-            !t.customerName.startsWith('ক্রয়');
-      case 'ফেরত (রিটার্ন)':
-        return t.id.startsWith('RET-');
+      case 'ক্রয়':
+        return _isPurchase(t);
+      case 'বিক্রয়':
+        return _isSale(t);
+      case 'খরচ':
+        return _isExpense(t);
+      case 'ক্রয় ফেরত':
+        return _isPurchaseReturn(t);
+      case 'বিক্রয় ফেরত':
+        return _isSaleReturn(t);
       case 'ফান্ড ট্রান্সফার':
-        return t.id.startsWith('TRF-');
+        return _isTransfer(t);
       case 'মালিকের উত্তোলন':
-        return t.type == TransactionType.drawings;
+        return _isDrawings(t);
+      case 'অন্যান্য':
+        return !_isPurchase(t) &&
+            !_isSale(t) &&
+            !_isExpense(t) &&
+            !_isPurchaseReturn(t) &&
+            !_isSaleReturn(t) &&
+            !_isTransfer(t) &&
+            !_isDrawings(t);
       default:
         return true;
     }
@@ -224,7 +275,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('দৈনিক লেনদেন', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+        title: const Text('দৈনিক লেনদেন', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
         actions: [
           PopupMenuButton<bool>(
             tooltip: 'ডাউনলোড',
@@ -252,106 +303,159 @@ class _CashBookScreenState extends State<CashBookScreen> {
       ),
       body: Column(
         children: [
-          // 0. Search Bar (ক্রেতার নাম, ফোন নম্বর বা ইনভয়েস নম্বর দিয়ে খুঁজুন)
+          // 0. Unified Single-Line Row: Search Bar + Category Icon + Date Picker Icon
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-            child: TextField(
-              controller: _searchCtrl,
-              onChanged: (v) => setState(() => _searchQuery = v.trim()),
-              decoration: InputDecoration(
-                hintText: 'ক্রেতার নাম, ফোন নম্বর বা ইনভয়েস খুঁজুন...',
-                hintStyle: TextStyle(fontSize: 12.5, color: mutedCol),
-                prefixIcon: const Icon(Icons.search_rounded, size: 19, color: PartnerTheme.primaryBlue),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-                filled: true,
-                fillColor: cardBg,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderCol)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderCol)),
-              ),
-            ),
-          ),
-          // 1. Category Dropdown + Date Range Picker Row
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
-            child: Row(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<String>(
-                    key: ValueKey('cb_cat_$_categoryFilter'),
-                    initialValue: _categoryFilter,
-                    isExpanded: true,
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.filter_list_rounded, size: 18),
-                      filled: true,
-                      fillColor: cardBg,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderCol)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderCol)),
-                    ),
-                    items: _categoryOptions
-                        .map((c) => DropdownMenuItem(value: c, child: Text(c, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => _categoryFilter = v);
-                    },
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  flex: 2,
-                  child: InkWell(
-                    onTap: _pickDateRange,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
-                      decoration: BoxDecoration(
-                        color: _dateRange != null ? PartnerTheme.primaryBlue.withValues(alpha: 0.1) : cardBg,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: _dateRange != null ? PartnerTheme.primaryBlue : borderCol),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _searchCtrl,
+                        onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                        decoration: InputDecoration(
+                          hintText: 'ক্রেতার নাম, ফোন বা ইনভয়েস...',
+                          hintStyle: TextStyle(fontSize: 12.5, color: mutedCol),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 19, color: PartnerTheme.primaryBlue),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: const Icon(Icons.close_rounded, size: 18),
+                                  onPressed: () {
+                                    _searchCtrl.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                )
+                              : null,
+                          filled: true,
+                          fillColor: cardBg,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderCol)),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: borderCol)),
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.date_range_rounded,
-                            size: 16,
-                            color: _dateRange != null ? PartnerTheme.primaryBlue : mutedCol,
-                          ),
-                          const SizedBox(width: 5),
-                          Expanded(
-                            child: Text(
-                              _dateRange == null
-                                  ? 'তারিখ বাছুন'
-                                  : '${_fmtShortDate(_dateRange!.start)}-${_fmtShortDate(_dateRange!.end)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                color: _dateRange != null ? PartnerTheme.primaryBlue : null,
+                    ),
+                    const SizedBox(width: 8),
+                    // Category Filter Icon Button
+                    PopupMenuButton<String>(
+                      tooltip: 'ক্যাটাগরি ফিল্টার',
+                      initialValue: _categoryFilter,
+                      onSelected: (v) => setState(() => _categoryFilter = v),
+                      itemBuilder: (_) => _categoryOptions
+                          .map(
+                            (c) => PopupMenuItem<String>(
+                              value: c,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    c == _categoryFilter
+                                        ? Icons.check_circle_rounded
+                                        : Icons.circle_outlined,
+                                    size: 16,
+                                    color: c == _categoryFilter
+                                        ? PartnerTheme.primaryBlue
+                                        : mutedCol,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    c,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: c == _categoryFilter
+                                          ? FontWeight.w600
+                                          : FontWeight.w600,
+                                      color: c == _categoryFilter
+                                          ? PartnerTheme.primaryBlue
+                                          : null,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              overflow: TextOverflow.ellipsis,
                             ),
+                          )
+                          .toList(),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: _categoryFilter != 'সব ক্যাটাগরি'
+                              ? PartnerTheme.primaryBlue.withValues(alpha: 0.12)
+                              : cardBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _categoryFilter != 'সব ক্যাটাগরি'
+                                ? PartnerTheme.primaryBlue
+                                : borderCol,
                           ),
-                          if (_dateRange != null)
-                            InkWell(
-                              onTap: () => setState(() => _dateRange = null),
-                              child: const Icon(Icons.close_rounded, size: 15, color: PartnerTheme.primaryBlue),
-                            ),
-                        ],
+                        ),
+                        child: Icon(
+                          Icons.filter_list_rounded,
+                          size: 20,
+                          color: _categoryFilter != 'সব ক্যাটাগরি'
+                              ? PartnerTheme.primaryBlue
+                              : mutedCol,
+                        ),
                       ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    // Date Picker Icon Button
+                    InkWell(
+                      onTap: _pickDateRange,
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: _dateRange != null
+                              ? PartnerTheme.primaryBlue.withValues(alpha: 0.12)
+                              : cardBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _dateRange != null
+                                ? PartnerTheme.primaryBlue
+                                : borderCol,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.date_range_rounded,
+                          size: 20,
+                          color: _dateRange != null
+                              ? PartnerTheme.primaryBlue
+                              : mutedCol,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+                if (_categoryFilter != 'সব ক্যাটাগরি' || _dateRange != null) ...[
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      if (_categoryFilter != 'সব ক্যাটাগরি')
+                        InputChip(
+                          label: Text(
+                            _categoryFilter,
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onDeleted: () => setState(() => _categoryFilter = 'সব ক্যাটাগরি'),
+                        ),
+                      if (_dateRange != null)
+                        InputChip(
+                          label: Text(
+                            '${_fmtShortDate(_dateRange!.start)} - ${_fmtShortDate(_dateRange!.end)}',
+                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onDeleted: () => setState(() => _dateRange = null),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -388,7 +492,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   PartnerFinanceService.formatTaka(totalCashIn),
-                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: PartnerTheme.primaryEmerald),
+                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: PartnerTheme.primaryEmerald),
                                 ),
                               ],
                             ),
@@ -419,7 +523,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   PartnerFinanceService.formatTaka(totalCashOut),
-                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: PartnerTheme.dangerRose),
+                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700, color: PartnerTheme.dangerRose),
                                 ),
                               ],
                             ),
@@ -438,7 +542,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
                       ),
                       Text(
                         'মোট: ${PartnerFinanceService.formatTaka(visibleTotal)}',
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: PartnerTheme.primaryBlue),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: PartnerTheme.primaryBlue),
                       ),
                     ],
                   ),
@@ -487,7 +591,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(t.customerName, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13), overflow: TextOverflow.ellipsis),
+                                      Text(t.customerName, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13), overflow: TextOverflow.ellipsis),
                                       Text(
                                         '${t.note} • ${PartnerFinanceService.formatBnDateTime(t.timestamp)}',
                                         style: TextStyle(fontSize: 10.5, color: mutedCol),
@@ -504,7 +608,7 @@ class _CashBookScreenState extends State<CashBookScreen> {
                                       '${isCashIn ? '+' : '-'}${PartnerFinanceService.formatTaka(t.amount)}',
                                       style: TextStyle(
                                         fontSize: 14,
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w700,
                                         color: isCashIn ? PartnerTheme.primaryEmerald : PartnerTheme.dangerRose,
                                       ),
                                     ),

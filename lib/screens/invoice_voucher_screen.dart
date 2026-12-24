@@ -99,7 +99,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('ইনভয়েস শেয়ার (#${widget.invoice.invoiceNo})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            Text('ইনভয়েস শেয়ার (#${widget.invoice.invoiceNo})', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -201,7 +201,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text('ইনভয়েস', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800)),
+        title: const Text('ইনভয়েস', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600)),
         actions: [
           PopupMenuButton<String>(
             initialValue: _paperSize,
@@ -272,7 +272,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                               children: [
                                 Text(
                                   shopName,
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
                                 ),
                                 if (InvoiceSettings.showShopContact) ...[
                                   Text(
@@ -295,7 +295,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                             children: [
                               Text(
                                 '#${inv.invoiceNo}',
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: PartnerTheme.primaryIndigo),
+                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: PartnerTheme.primaryIndigo),
                               ),
                               Text(
                                 _formatDateOnly(inv.date),
@@ -319,7 +319,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                             Expanded(
                               child: Text(
                                 inv.customerName,
-                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
@@ -343,10 +343,10 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                         ),
                         child: const Row(
                           children: [
-                            SizedBox(width: 24, child: Text('ক্রম', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569)))),
-                            Expanded(flex: 5, child: Text('পণ্যের নাম', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569)))),
-                            Expanded(flex: 2, child: Text('পরিমাণ', textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569)))),
-                            Expanded(flex: 3, child: Text('মোট', textAlign: TextAlign.right, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF475569)))),
+                            SizedBox(width: 24, child: Text('ক্রম', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF475569)))),
+                            Expanded(flex: 5, child: Text('পণ্যের নাম', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF475569)))),
+                            Expanded(flex: 2, child: Text('পরিমাণ', textAlign: TextAlign.center, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF475569)))),
+                            Expanded(flex: 3, child: Text('মোট', textAlign: TextAlign.right, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: Color(0xFF475569)))),
                           ],
                         ),
                       ),
@@ -393,7 +393,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                                 child: Text(
                                   PartnerFinanceService.formatTaka(lineTot),
                                   textAlign: TextAlign.right,
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A)),
                                 ),
                               ),
                             ],
@@ -428,10 +428,10 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                const Text('মোট বিল', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A))),
+                                const Text('মোট বিল', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
                                 Text(
                                   PartnerFinanceService.formatTaka(inv.total),
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: PartnerTheme.primaryIndigo),
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: PartnerTheme.primaryIndigo),
                                 ),
                               ],
                             ),
@@ -495,7 +495,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                     child: OutlinedButton.icon(
                       onPressed: _openShareSheet,
                       icon: const Icon(Icons.share_rounded, size: 17),
-                      label: const Text('শেয়ার', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                      label: const Text('শেয়ার', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -508,7 +508,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _exportPdf,
                     icon: const Icon(Icons.picture_as_pdf_outlined, size: 17, color: Color(0xFFE11D48)),
-                    label: const Text('PDF', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFFE11D48))),
+                    label: const Text('PDF', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFFE11D48))),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       side: const BorderSide(color: Color(0xFFFDA4AF)),
@@ -521,7 +521,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _printInvoice,
                     icon: const Icon(Icons.print_rounded, size: 17),
-                    label: const Text('প্রিন্ট', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800)),
+                    label: const Text('প্রিন্ট', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: PartnerTheme.primaryIndigo,
                       foregroundColor: Colors.white,
@@ -532,6 +532,25 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                   ),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: OutlinedButton.icon(
+              onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+              icon: const Icon(Icons.home_rounded, size: 19),
+              label: const Text(
+                'হোমে ফিরে যান',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 46),
+                foregroundColor: PartnerTheme.primaryBlue,
+                side: const BorderSide(color: PartnerTheme.primaryBlue),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
             ),
           ),
         ],
@@ -546,7 +565,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(fontSize: 12, color: Color(0xFF475569), fontWeight: FontWeight.w600)),
-          Text(val, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: valCol ?? const Color(0xFF0F172A))),
+          Text(val, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: valCol ?? const Color(0xFF0F172A))),
         ],
       ),
     );

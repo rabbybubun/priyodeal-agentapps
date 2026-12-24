@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../models/models.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
@@ -35,7 +36,7 @@ class _StaffRolesScreenState extends State<StaffRolesScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('কর্মচারী ও রোল অ্যাক্সেস (ERP)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       ),
       body: list.isEmpty
           ? Center(
@@ -80,7 +81,7 @@ class _StaffRolesScreenState extends State<StaffRolesScreen> {
                                     s.name.isNotEmpty ? s.name[0] : 'ক',
                                     style: TextStyle(
                                       fontSize: 16,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       color: isOwner
                                           ? PartnerTheme.primaryIndigo
                                           : PartnerTheme.primaryBlue,
@@ -99,7 +100,7 @@ class _StaffRolesScreenState extends State<StaffRolesScreen> {
                                         s.name,
                                         style: const TextStyle(
                                             fontSize: 14.5,
-                                            fontWeight: FontWeight.w800),
+                                            fontWeight: FontWeight.w600),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -119,7 +120,7 @@ class _StaffRolesScreenState extends State<StaffRolesScreen> {
                                         s.role,
                                         style: TextStyle(
                                           fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
+                                          fontWeight: FontWeight.w600,
                                           color: isOwner
                                               ? PartnerTheme.primaryIndigo
                                               : PartnerTheme.primaryEmerald,
@@ -156,7 +157,7 @@ class _StaffRolesScreenState extends State<StaffRolesScreen> {
                                   'এডিট',
                                   style: TextStyle(
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w600,
                                     color: PartnerTheme.primaryBlue,
                                   ),
                                 ),
@@ -175,7 +176,7 @@ class _StaffRolesScreenState extends State<StaffRolesScreen> {
         backgroundColor: PartnerTheme.primaryBlue,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.person_add_alt_1_rounded),
-        label: const Text('নতুন কর্মচারী', style: TextStyle(fontWeight: FontWeight.w800)),
+        label: const Text('নতুন কর্মচারী', style: TextStyle(fontWeight: FontWeight.w600)),
       ),
     );
   }
@@ -193,9 +194,87 @@ class _StaffRoleEditorPage extends StatefulWidget {
 class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
+  final _salaryCtrl = TextEditingController();
+  final _usernameCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
   String _role = 'Salesman';
+  String? _avatarPath;
+  bool _obscurePassword = true;
   final Set<String> _selectedPerms = {};
   bool _saving = false;
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 800,
+      );
+      if (picked != null && mounted) {
+        setState(() => _avatarPath = picked.path);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('ছবি নেওয়া যায়নি')));
+      }
+    }
+  }
+
+  void _showPhotoPickerSheet() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'প্রোফাইল ছবি যুক্ত করুন',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _pickPhoto(ImageSource.camera);
+                    },
+                    icon: const Icon(Icons.camera_alt_rounded),
+                    label: const Text('ছবি তুলুন'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _pickPhoto(ImageSource.gallery);
+                    },
+                    icon: const Icon(Icons.photo_library_rounded),
+                    label: const Text('গ্যালারি'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   static const List<String> _roles = [
     'Owner',
@@ -224,7 +303,23 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
     final ex = widget.existing;
     if (ex != null) {
       _nameCtrl.text = ex.name;
+      _avatarPath = ex.avatarPath;
       if (_roles.contains(ex.role)) _role = ex.role;
+      final phoneMatch = RegExp(r'01\d{9}').firstMatch(ex.permissionsSummary);
+      if (phoneMatch != null) _phoneCtrl.text = phoneMatch.group(0)!;
+      final addrMatch = RegExp(r'ঠিকানা:\s*([^•]+)').firstMatch(ex.permissionsSummary);
+      if (addrMatch != null) _addressCtrl.text = addrMatch.group(1)?.trim() ?? '';
+      final userMatch = RegExp(r'ইউজার:\s*([^•]+)').firstMatch(ex.permissionsSummary);
+      if (userMatch != null) _usernameCtrl.text = userMatch.group(1)?.trim() ?? '';
+      final salMatch = RegExp(r'স্যালারি:\s*৳?\s*([0-9০-৯,]+)').firstMatch(ex.permissionsSummary);
+      if (salMatch != null) {
+        const bn = '০১২৩৪৫৬৭৮৯';
+        final rawSal = salMatch.group(1)!.replaceAll(',', '').split('').map((ch) {
+          final i = bn.indexOf(ch);
+          return i != -1 ? i.toString() : ch;
+        }).join();
+        _salaryCtrl.text = rawSal;
+      }
       for (final p in _allPermissions) {
         if (ex.permissionsSummary.contains(p.label) ||
             ex.permissionsSummary.contains('সব') ||
@@ -276,6 +371,11 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _addressCtrl.dispose();
+    _salaryCtrl.dispose();
+    _usernameCtrl.dispose();
+    _passwordCtrl.dispose();
     super.dispose();
   }
 
@@ -283,9 +383,24 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _saving = true);
 
-    final summary = _selectedPerms.length == _allPermissions.length
+    final phone = _phoneCtrl.text.trim();
+    final addr = _addressCtrl.text.trim();
+    final salaryVal = double.tryParse(_salaryCtrl.text.trim()) ?? 0;
+    final username = _usernameCtrl.text.trim();
+    final password = _passwordCtrl.text;
+
+    final permText = _selectedPerms.length == _allPermissions.length
         ? 'সব মডিউল অ্যাক্সেস (পূর্ণ নিয়ন্ত্রণ)'
         : (_selectedPerms.isEmpty ? 'সীমিত অ্যাক্সেস' : _selectedPerms.join(' • '));
+
+    final summaryParts = [
+      if (phone.isNotEmpty) 'ফোন: $phone',
+      if (addr.isNotEmpty) 'ঠিকানা: $addr',
+      if (salaryVal > 0) 'স্যালারি: ${PartnerFinanceService.formatTaka(salaryVal)}',
+      if (username.isNotEmpty) 'ইউজার: $username',
+      permText,
+    ];
+    final summary = summaryParts.join(' • ');
 
     bool ok;
     if (widget.existing != null) {
@@ -294,13 +409,24 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
         name: _nameCtrl.text.trim(),
         role: _role,
         permissionsSummary: summary,
-        avatarPath: widget.existing!.avatarPath,
+        avatarPath: _avatarPath,
+        phone: phone,
+        address: addr,
+        salary: salaryVal > 0 ? salaryVal : null,
+        username: username.isNotEmpty ? username : null,
+        password: password.isNotEmpty ? password : null,
       );
     } else {
       ok = await PartnerFinanceService.addStaffMember(
         name: _nameCtrl.text.trim(),
         role: _role,
         permissionsSummary: summary,
+        avatarPath: _avatarPath,
+        phone: phone,
+        address: addr,
+        salary: salaryVal > 0 ? salaryVal : null,
+        username: username,
+        password: password,
       );
     }
 
@@ -323,7 +449,7 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
       appBar: AppBar(
         title: Text(
           widget.existing != null ? 'রোল ও অ্যাক্সেস এডিট' : 'নতুন কর্মচারী ও রোল',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       body: Form(
@@ -334,7 +460,43 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Name & Role Card
+              // Profile Photo Picker (same as Member/Employee form)
+              Center(
+                child: GestureDetector(
+                  onTap: _showPhotoPickerSheet,
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      CircleAvatar(
+                        radius: 40,
+                        backgroundColor: PartnerTheme.primaryBlue.withValues(alpha: 0.12),
+                        backgroundImage: (_avatarPath != null &&
+                                _avatarPath!.isNotEmpty &&
+                                File(_avatarPath!).existsSync())
+                            ? FileImage(File(_avatarPath!))
+                            : null,
+                        child: (_avatarPath == null ||
+                                _avatarPath!.isEmpty ||
+                                !File(_avatarPath!).existsSync())
+                            ? const Icon(Icons.person_rounded, size: 38, color: PartnerTheme.primaryBlue)
+                            : null,
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: PartnerTheme.primaryBlue,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                        ),
+                        child: const Icon(Icons.camera_alt_rounded, size: 14, color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // Employee Profile Details Card (Name, Phone, Address, Salary, Role)
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -353,6 +515,40 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
                         isDense: true,
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'নাম লিখুন' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: 'মোবাইল নম্বর *',
+                        hintText: '01XXXXXXXXX',
+                        prefixIcon: const Icon(Icons.phone_outlined, size: 19),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        isDense: true,
+                      ),
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'মোবাইল নম্বর লিখুন' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _addressCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'ঠিকানা',
+                        prefixIcon: const Icon(Icons.location_on_outlined, size: 19),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        isDense: true,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _salaryCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'মাসিক বেতন / স্যালারি (৳)',
+                        prefixIcon: const Icon(Icons.payments_outlined, size: 19),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        isDense: true,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -379,6 +575,73 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
                   ],
                 ),
               ),
+              const SizedBox(height: 14),
+
+              // Login Credentials Card (Username & Password)
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderCol),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'লগইন তথ্য (ইউজার ও পাসওয়ার্ড)',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _usernameCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'ইউজারনেম *',
+                        hintText: 'যেমন: rahim_sales',
+                        prefixIcon: const Icon(Icons.alternate_email_rounded, size: 19),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        isDense: true,
+                      ),
+                      validator: (v) =>
+                          (widget.existing == null && (v == null || v.trim().isEmpty))
+                              ? 'ইউজারনেম লিখুন'
+                              : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _passwordCtrl,
+                      obscureText: _obscurePassword,
+                      decoration: InputDecoration(
+                        labelText: widget.existing != null
+                            ? 'নতুন পাসওয়ার্ড (ঐচ্ছিক)'
+                            : 'পাসওয়ার্ড *',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_off_outlined
+                                : Icons.visibility_outlined,
+                            size: 19,
+                          ),
+                          onPressed: () =>
+                              setState(() => _obscurePassword = !_obscurePassword),
+                        ),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        isDense: true,
+                      ),
+                      validator: (v) {
+                        if (widget.existing == null) {
+                          if (v == null || v.isEmpty) return 'পাসওয়ার্ড লিখুন';
+                          if (v.length < 4) return 'কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন';
+                        } else if (v != null && v.isNotEmpty && v.length < 4) {
+                          return 'কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড দিন';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 16),
 
               // Granular Access Permissions Header
@@ -387,7 +650,7 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
                 children: [
                   const Text(
                     'অ্যাক্সেস অনুমতি নির্ধারণ করুন',
-                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
                   ),
                   TextButton(
                     onPressed: () {
@@ -403,7 +666,7 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
                       _selectedPerms.length == _allPermissions.length
                           ? 'সব বন্ধ করুন'
                           : 'সব চালু করুন',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -434,7 +697,7 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
                             ),
                             title: Text(
                               perm.label,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(
                               perm.sub,
@@ -470,7 +733,7 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
                 ),
                 child: Text(
                   widget.existing != null ? 'আপডেট' : 'সংরক্ষণ করুন',
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
             ],
