@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/models.dart';
 import '../services/finance_service.dart';
+import '../services/report_export.dart';
 import '../theme/app_theme.dart';
+import '../widgets/barcode_painter.dart';
 import 'barcode_scanner_screen.dart';
 
 /// Dedicated Barcode Report screen accessible from Home Quick Actions.
@@ -47,31 +49,28 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
     }).toList();
   }
 
-  void _exportPdf(List<BusinessProduct> items, {required bool printNow}) {
+  Future<void> _exportPdf(List<BusinessProduct> items, {required bool printNow}) async {
     final target = _selectedIds.isEmpty
         ? items
         : items.where((p) => _selectedIds.contains(p.id)).toList();
     if (target.isEmpty) return;
-
-    final buf = StringBuffer();
-    buf.writeln('প্রিয়ডিল পার্টনার — বারকোড রিপোর্ট PDF (${PartnerFinanceService.activeOutletName})');
-    buf.writeln('সাইজ: $_sheetPreset • মোট পণ্য: ${PartnerFinanceService.toBn(target.length)}টি');
-    buf.writeln('----------------------------------------');
-    for (final p in target) {
-      buf.writeln('${p.name} | কোড: ${p.sku} | মূল্য: ${PartnerFinanceService.formatTaka(p.sellPrice)}');
+    try {
+      await ReportExport.sharePdf(
+        title: 'বারকোড রিপোর্ট (${PartnerFinanceService.activeOutletName})',
+        subtitle: 'সাইজ: $_sheetPreset • মোট পণ্য: ${target.length}টি',
+        headers: const ['পণ্য', 'কোড/SKU', 'ক্যাটাগরি', 'মূল্য (৳)', 'স্টক'],
+        rows: target.map((p) => [
+              p.name, p.sku, p.category,
+              p.sellPrice.toStringAsFixed(2), '${p.stock}',
+            ]).toList(),
+        filePrefix: 'priyodeal-barcode',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('PDF তৈরি করা যায়নি: $e'),
+        backgroundColor: PartnerTheme.dangerRose));
     }
-    Clipboard.setData(ClipboardData(text: buf.toString()));
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          printNow
-              ? '${PartnerFinanceService.toBn(target.length)}টি পণ্যের বারকোড শীট ($_sheetPreset) প্রিন্টের জন্য প্রস্তুত!'
-              : 'বারকোড PDF-এর API এখনো আসেনি (API pending)',
-        ),
-        backgroundColor: PartnerTheme.primaryEmerald,
-      ),
-    );
   }
 
   @override
@@ -263,7 +262,7 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
                                   border: Border.all(color: const Color(0xFFE2E8F0)),
                                 ),
                                 child: CustomPaint(
-                                  painter: _SimpleBarcodePainter(p.sku),
+                                  painter: RealBarcodePainter(code: p.barcode.isNotEmpty ? p.barcode : p.sku),
                                 ),
                               ),
                               Column(
@@ -342,28 +341,4 @@ class _BarcodeReportScreenState extends State<BarcodeReportScreen> {
       ),
     );
   }
-}
-
-class _SimpleBarcodePainter extends CustomPainter {
-  final String code;
-  const _SimpleBarcodePainter(this.code);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.black;
-    final seed = code.isEmpty ? '8940000000001' : code;
-    const barCount = 34;
-    final barW = size.width / barCount;
-    for (int i = 0; i < barCount; i++) {
-      final ch = seed.codeUnitAt(i % seed.length);
-      final draw = i == 0 || i == 2 || i == barCount - 1 || i == barCount - 3 || ((ch + i * 7) % 3 != 0);
-      if (draw) {
-        final w = ((ch + i) % 2 == 0) ? barW * 0.72 : barW * 0.42;
-        canvas.drawRect(Rect.fromLTWH(i * barW, 0, w, size.height), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _SimpleBarcodePainter oldDelegate) => oldDelegate.code != code;
 }

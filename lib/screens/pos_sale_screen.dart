@@ -5,6 +5,7 @@ import '../services/api_service.dart';
 import '../services/finance_service.dart';
 import '../theme/app_theme.dart';
 import 'invoice_voucher_screen.dart';
+import '../widgets/size_stock.dart';
 
 class PosSaleScreen extends StatefulWidget {
   const PosSaleScreen({super.key});
@@ -15,7 +16,7 @@ class PosSaleScreen extends StatefulWidget {
 
 class _PosSaleScreenState extends State<PosSaleScreen> {
   final TextEditingController _customerNameCtrl = TextEditingController(text: 'সাধারণ ক্রেতা');
-  final TextEditingController _customerPhoneCtrl = TextEditingController(text: '017XXXXXXXX');
+  final TextEditingController _customerPhoneCtrl = TextEditingController();
   final TextEditingController _directSubtotalCtrl = TextEditingController();
   final TextEditingController _deliveryCtrl = TextEditingController(text: '0');
   final TextEditingController _discountCtrl = TextEditingController(text: '0');
@@ -26,6 +27,9 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
   bool _sendDueSms = false;
   bool _showItemPicker = false;
   String _accountType = 'cash'; // cash, mfs, bank
+  bool _submitting = false;
+  final String _idempotencyKey =
+      'pos-${DateTime.now().microsecondsSinceEpoch}';
 
   double get _cartSum =>
       _cartItems.fold(0.0, (sum, item) => sum + (item['price'] as double) * (item['qty'] as double));
@@ -54,9 +58,27 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
     });
   }
 
-  void _addProductToCart(BusinessProduct p) {
+  Future<void> _addProductToCart(BusinessProduct p) async {
+    // Garments with size-wise stock: a size must be chosen first;
+    // same product in different sizes = separate cart lines.
+    String? size;
+    if (p.hasSizeStock) {
+      size = await showSizePickerDialog(
+        context,
+        p,
+        cartQtyOf: (s) {
+          final line = _cartItems.where(
+            (i) => i['id'] == p.id && i['size'] == s,
+          );
+          return line.isEmpty ? 0 : (line.first['qty'] as double).round();
+        },
+      );
+      if (size == null || !mounted) return;
+    }
     setState(() {
-      final idx = _cartItems.indexWhere((i) => i['id'] == p.id);
+      final idx = _cartItems.indexWhere(
+        (i) => i['id'] == p.id && i['size'] == size,
+      );
       if (idx != -1) {
         _cartItems[idx]['qty'] += 1.0;
       } else {
@@ -66,6 +88,7 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
           'price': p.sellPrice,
           'qty': 1.0,
           'unit': p.unit,
+          'size': ?size,
         });
       }
       _syncAmountsFromCart();
@@ -73,6 +96,7 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
   }
 
   void _completeSale() async {
+    if (_submitting) return;
     if (_total <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('দয়া করে বিক্রয় মূল্য লিখুন বা পণ্য যোগ করুন')),
@@ -81,9 +105,10 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
     }
 
     final custName = _customerNameCtrl.text.trim().isEmpty ? 'সাধারণ ক্রেতা' : _customerNameCtrl.text.trim();
-    final custPhone = _customerPhoneCtrl.text.trim().isEmpty ? '017XXXXXXXX' : _customerPhoneCtrl.text.trim();
+    final custPhone = _customerPhoneCtrl.text.trim();
     final methodLabel = _accountType == 'cash' ? 'ক্যাশ' : (_accountType == 'mfs' ? 'বিকাশ / নগদ' : 'ব্যাংক');
 
+    setState(() => _submitting = true);
     BusinessSaleInvoice inv;
     try {
       inv = await PartnerFinanceService.addSale(
@@ -98,8 +123,10 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
       dueAmount: _dueAmount,
       paymentMethod: methodLabel,
         accountType: _accountType,
+        idempotencyKey: _idempotencyKey,
       );
     } on ApiException catch (e) {
+      if (mounted) setState(() => _submitting = false);
       ApiService.showNotice(e.message);
       return;
     }
@@ -244,7 +271,7 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
                       ..._cartItems.map((it) => ListTile(
                         dense: true,
                         contentPadding: EdgeInsets.zero,
-                        title: Text(it['name'], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        title: Text(it['size'] != null ? "${it['name']} (সাইজ ${it['size']})" : it['name'], style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                         subtitle: Text('${PartnerFinanceService.formatTaka(it['price'])} × ${it['qty']} ${it['unit']}', style: const TextStyle(fontSize: 11)),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline, color: PartnerTheme.dangerRose, size: 18),
@@ -355,7 +382,7 @@ class _PosSaleScreenState extends State<PosSaleScreen> {
             ),
             const SizedBox(height: 16),
             ElevatedButton(
-              onPressed: _completeSale,
+              onPressed: _submitting ? null : _completeSale,
               style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               child: const Text('সেভ করুন ও ইনভয়েস দেখুন →'),
             ),

@@ -43,10 +43,21 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   bool _profileLoading = true;
   String? _profileError;
 
+  void _onLanguageChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    authLanguageNotifier.addListener(_onLanguageChanged);
     _loadProfile();
+  }
+
+  @override
+  void dispose() {
+    authLanguageNotifier.removeListener(_onLanguageChanged);
+    super.dispose();
   }
 
   Future<void> _loadProfile() async {
@@ -114,6 +125,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     isDense: true,
                   ),
                 ),
+                if (!acc.isPersonal) ...[
                 const SizedBox(height: 10),
                 TextField(
                   controller: shopCtrl,
@@ -123,6 +135,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     isDense: true,
                   ),
                 ),
+                ],
                 const SizedBox(height: 10),
                 TextField(
                   controller: addrCtrl,
@@ -132,6 +145,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     isDense: true,
                   ),
                 ),
+                if (!acc.isPersonal) ...[
                 const SizedBox(height: 10),
                 BusinessCategoryDropdown(
                   bn: bn,
@@ -140,6 +154,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                   onChanged: (value) =>
                       setDialogState(() => selectedCategoryId = value),
                 ),
+              ],
               ],
             ),
           ),
@@ -184,6 +199,13 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
       );
       if (picked != null && mounted) {
         setState(() => _ownerPhotoPath = picked.path);
+        // No photo-upload endpoint in the API contract: be honest
+        // that this preview is session-only, not saved on server.
+        ApiService.showNotice(
+          authLanguageNotifier.value == AppLanguage.bn
+              ? 'ছবি আপলোডের API এখনো আসেনি — এই সেশনে শুধু প্রিভিউ দেখাবে, সার্ভারে সেভ হয়নি'
+              : 'Photo upload API pending — preview only this session, not saved on server',
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -194,6 +216,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
   }
 
   void _showPhotoSheet() {
+    final bn = authLanguageNotifier.value == AppLanguage.bn;
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -204,8 +227,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'প্রোফাইল ছবি আপডেট করুন',
+            Text(
+              bn ? 'প্রোফাইল ছবি আপডেট করুন' : 'Update profile photo',
               style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 16),
@@ -218,7 +241,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       _pickPhoto(ImageSource.camera);
                     },
                     icon: const Icon(Icons.camera_alt_rounded),
-                    label: const Text('ছবি তুলুন'),
+                    label: Text(bn ? 'ছবি তুলুন' : 'Take photo'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -232,7 +255,7 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       _pickPhoto(ImageSource.gallery);
                     },
                     icon: const Icon(Icons.photo_library_rounded),
-                    label: const Text('গ্যালারি'),
+                    label: Text(bn ? 'গ্যালারি' : 'Gallery'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
@@ -248,6 +271,8 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final bn = authLanguageNotifier.value == AppLanguage.bn;
+    final personal = _account?.isPersonal ?? AuthService.isPersonalAccount;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return SingleChildScrollView(
@@ -326,9 +351,12 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                           Text(
                             _profileLoading
                                 ? '...'
+                                : (personal
+                                      ? (_account?.name ?? '')
                                 : (_account?.shopName.isNotEmpty == true
                                       ? _account!.shopName
-                                      : PartnerFinanceService.activeOutletName),
+                                            : PartnerFinanceService
+                                                  .activeOutletName)),
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
@@ -355,8 +383,14 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                               ),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Text(
-                              'PriyoDeal Partner ERP (সম্পূর্ণ ফ্রি)',
+                            child: Text(
+                              personal
+                                  ? (bn
+                                        ? 'ব্যক্তিগত অ্যাকাউন্ট'
+                                        : 'Personal account')
+                                  : (bn
+                                  ? 'PriyoDeal Partner ERP (সম্পূর্ণ ফ্রি)'
+                                        : 'PriyoDeal Partner ERP (Completely free)'),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
@@ -407,14 +441,16 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     isDark ? Icons.nightlight_round : Icons.wb_sunny_outlined,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'ডার্ক থিম মোড',
+                  title: Text(
+                    bn ? 'ডার্ক থিম মোড' : 'Dark theme mode',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
                     isDark
-                        ? 'বর্তমানে ডার্ক থিম চালু'
-                        : 'বর্তমানে ক্লিন লাইট থিম চালু',
+                        ? (bn ? 'বর্তমানে ডার্ক থিম চালু' : 'Dark theme is on')
+                        : (bn
+                              ? 'বর্তমানে ক্লিন লাইট থিম চালু'
+                              : 'Clean light theme is on'),
                     style: const TextStyle(fontSize: 11),
                   ),
                   value: isDark,
@@ -422,15 +458,19 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                       ? ThemeMode.dark
                       : ThemeMode.light,
                 ),
-                const Divider(height: 1),
+                if (!personal) const Divider(height: 1),
+                if (!personal)
                 ListTile(
                   leading: const Icon(
                     Icons.storefront_outlined,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'শাখা ও আউটলেট পরিবর্তন',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  title: Text(
+                    bn ? 'শাখা ও আউটলেট পরিবর্তন' : 'Branch & outlet',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                   ),
                   subtitle: Text(
                     PartnerFinanceService.activeOutletName,
@@ -452,12 +492,16 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     Icons.category_outlined,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'ক্যাটাগরি ম্যানেজমেন্ট (আয় ও ব্যয়)',
+                  title: Text(
+                    bn
+                        ? 'ক্যাটাগরি ম্যানেজমেন্ট (আয় ও ব্যয়)'
+                        : 'Category management (income & expense)',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   ),
-                  subtitle: const Text(
-                    'আয় ও ব্যয়ের ক্যাটাগরি চালু, বন্ধ ও নতুন যুক্ত',
+                  subtitle: Text(
+                    bn
+                        ? 'আয় ও ব্যয়ের ক্যাটাগরি চালু, বন্ধ ও নতুন যুক্ত'
+                        : 'Enable, disable and add income/expense categories',
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -467,18 +511,26 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     ),
                   ),
                 ),
-                const Divider(height: 1),
+                if (!personal) const Divider(height: 1),
+                if (!personal)
                 ListTile(
                   leading: const Icon(
                     Icons.receipt_long_outlined,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'ইনভয়েস ও ভাউচার সেটিংস',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  title: Text(
+                    bn
+                        ? 'ইনভয়েস ও ভাউচার সেটিংস'
+                        : 'Invoice & voucher settings',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                   ),
-                  subtitle: const Text(
-                    'ক্রয় ও বিক্রয়ের ভাউচার অটো কাস্টমাইজ করুন',
+                  subtitle: Text(
+                    bn
+                        ? 'ক্রয় ও বিক্রয়ের ভাউচার অটো কাস্টমাইজ করুন'
+                        : 'Customize purchase & sales vouchers',
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -488,32 +540,46 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     ),
                   ),
                 ),
-                const Divider(height: 1),
+                if (!personal) const Divider(height: 1),
+                if (!personal)
                 ListTile(
                   leading: const Icon(
                     Icons.qr_code_2_rounded,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'প্রিয়ডিল পেমেন্ট QR স্ট্যান্ডি',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  title: Text(
+                    bn
+                        ? 'প্রিয়ডিল পেমেন্ট QR স্ট্যান্ডি'
+                        : 'PriyoDeal payment QR stand',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                   ),
-                  subtitle: const Text(
-                    'দোকানের কাউন্টারে প্রিন্ট ও পেমেন্ট গ্রহণ',
+                  subtitle: Text(
+                    bn
+                        ? 'দোকানের কাউন্টারে প্রিন্ট ও পেমেন্ট গ্রহণ'
+                        : 'Print for shop counter & receive payment',
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: widget.onOpenQr,
                 ),
-                const Divider(height: 1),
+                if (!personal) const Divider(height: 1),
+                if (!personal)
                 ListTile(
                   leading: const Icon(
                     Icons.manage_accounts_outlined,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'কর্মচারী ও রোল অ্যাক্সেস (ERP)',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  title: Text(
+                    bn
+                        ? 'কর্মচারী ও রোল অ্যাক্সেস (ERP)'
+                        : 'Staff & role access (ERP)',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                   ),
                   subtitle: const Text(
                     'Owner, Manager, Salesman, Store Keeper',
@@ -535,29 +601,39 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     Icons.calculate_outlined,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'ক্যাশ মিলাই (দৈনিক ক্লোজিং)',
+                  title: Text(
+                    bn ? 'ক্যাশ মিলাই (দৈনিক ক্লোজিং)' : 'Cash closing (daily)',
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   ),
-                  subtitle: const Text(
-                    'হাতের ক্যাশ ও মালিকের উত্তোলন সমন্বয়',
+                  subtitle: Text(
+                    bn
+                        ? 'হাতের ক্যাশ ও মালিকের উত্তোলন সমন্বয়'
+                        : 'Reconcile cash in hand & owner drawings',
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: widget.onOpenCashClose,
                 ),
-                const Divider(height: 1),
+                if (!personal) const Divider(height: 1),
+                if (!personal)
                 ListTile(
                   leading: const Icon(
                     Icons.checklist_rounded,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'ব্যবসার নোট ও রিমাইন্ডার',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+                  title: Text(
+                    bn
+                        ? 'ব্যবসার নোট ও রিমাইন্ডার'
+                        : 'Business notes & reminders',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
                   ),
-                  subtitle: const Text(
-                    'বাজারের তালিকা ও কাজের রিমাইন্ডার',
+                  subtitle: Text(
+                    bn
+                        ? 'বাজারের তালিকা ও কাজের রিমাইন্ডার'
+                        : 'Shopping list & task reminders',
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -569,12 +645,22 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
                     Icons.apps_rounded,
                     color: PartnerTheme.primaryBlue,
                   ),
-                  title: const Text(
-                    'সব ERP মডিউল (১৮+ ফিচার)',
+                  title: Text(
+                    personal
+                        ? (bn ? 'সব মডিউল' : 'All modules')
+                        : (bn
+                        ? 'সব ERP মডিউল (১৮+ ফিচার)'
+                              : 'All ERP modules (18+ features)'),
                     style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
                   ),
-                  subtitle: const Text(
-                    'শাখা ট্রান্সফার, ভ্যাট ও অন্যান্য টুলস',
+                  subtitle: Text(
+                    personal
+                        ? (bn
+                              ? 'হিসাব, ক্যাশ বই ও রিপোর্ট'
+                              : 'Accounts, cash book & reports')
+                        : (bn
+                        ? 'শাখা ট্রান্সফার, ভ্যাট ও অন্যান্য টুলস'
+                              : 'Branch transfer, VAT & other tools'),
                     style: TextStyle(fontSize: 11),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -711,6 +797,42 @@ class _ProfileTabScreenState extends State<ProfileTabScreen> {
               ],
             ),
           ),
+          if (PartnerFinanceService.supportWhatsapp.isNotEmpty ||
+              PartnerFinanceService.supportEmail.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Card(
+              child: ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: PartnerTheme.primaryEmerald.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.support_agent_rounded,
+                    color: PartnerTheme.primaryEmerald,
+                    size: 20,
+                  ),
+                ),
+                title: Text(
+                  bn ? 'সাপোর্ট যোগাযোগ' : 'Support contact',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                subtitle: Text(
+                  [
+                    if (PartnerFinanceService.supportWhatsapp.isNotEmpty)
+                      'WhatsApp: ${PartnerFinanceService.supportWhatsapp}',
+                    if (PartnerFinanceService.supportEmail.isNotEmpty)
+                      PartnerFinanceService.supportEmail,
+                  ].join(' • '),
+                  style: const TextStyle(fontSize: 11),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../models/models.dart';
 import '../services/finance_service.dart';
+import '../services/report_export.dart';
 import '../theme/app_theme.dart';
 import 'invoice_settings_screen.dart';
 
@@ -64,18 +65,23 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
     final inv = widget.invoice;
     final buf = StringBuffer();
     buf.writeln('ইনভয়েস #${inv.invoiceNo} • ${PartnerFinanceService.activeOutletName}');
-    buf.writeln('ক্রেতা: ${inv.customerName} (${inv.customerPhone})');
+    buf.writeln(
+      inv.customerPhone.isEmpty || inv.customerPhone.contains('X')
+          ? 'ক্রেতা: ${inv.customerName}'
+          : 'ক্রেতা: ${inv.customerName} (${inv.customerPhone})',
+    );
     buf.writeln('তারিখ: ${_formatDateOnly(inv.date)}');
     buf.writeln('--------------------');
     for (var i = 0; i < inv.items.length; i++) {
       final it = inv.items[i];
       final price = (it['price'] as num?)?.toDouble() ?? 0;
       final qty = (it['qty'] as num?)?.toDouble() ?? 1;
-      buf.writeln('${PartnerFinanceService.toBn(i + 1)}. ${it['name']} (${qty.toInt()}×) = ${PartnerFinanceService.formatTaka(price * qty)}');
+      buf.writeln('${PartnerFinanceService.toBn(i + 1)}. ${it['name']}${it['size'] != null ? ' (সাইজ ${it['size']})' : ''} (${qty.toInt()}×) = ${PartnerFinanceService.formatTaka(price * qty)}');
     }
     buf.writeln('--------------------');
     if (inv.discount > 0) buf.writeln('ছাড়: -${PartnerFinanceService.formatTaka(inv.discount)}');
     if (inv.deliveryCharge > 0) buf.writeln('ডেলিভারি চার্জ: +${PartnerFinanceService.formatTaka(inv.deliveryCharge)}');
+    if (inv.vatAmount > 0) buf.writeln('ভ্যাট: +${PartnerFinanceService.formatTaka(inv.vatAmount)}');
     buf.writeln('মোট বিল: ${PartnerFinanceService.formatTaka(inv.total)}');
     buf.writeln('পরিশোধিত: ${PartnerFinanceService.formatTaka(inv.paidAmount)}');
     if (inv.dueAmount > 0) buf.writeln('বাকি: ${PartnerFinanceService.formatTaka(inv.dueAmount)}');
@@ -131,19 +137,36 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
     );
   }
 
-  void _exportPdf() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('PDF-এর API এখনো আসেনি (API pending)'),
-        backgroundColor: PartnerTheme.primaryEmerald,
-      ),
-    );
+  Future<void> _exportPdf() async {
+    final inv = widget.invoice;
+    try {
+      await ReportExport.sharePdf(
+        title: 'ইনভয়েস #${inv.invoiceNo}',
+        subtitle: '${PartnerFinanceService.activeOutletName} • ক্রেতা: ${inv.customerName} ${inv.customerPhone}',
+        headers: const ['পণ্য', 'পরিমাণ', 'দর (৳)', 'মোট (৳)'],
+        rows: inv.items.map((it) {
+          final qty = (it['qty'] as num?)?.toDouble() ?? 0;
+          final price = (it['price'] as num?)?.toDouble() ?? 0;
+          return [
+            '${it['name'] ?? ''}${it['size'] != null ? ' (${it['size']})' : ''}',
+            '$qty', price.toStringAsFixed(2), (qty * price).toStringAsFixed(2),
+          ];
+        }).toList(),
+        totals: ['সর্বমোট: ${PartnerFinanceService.formatTaka(inv.total)}'],
+        filePrefix: 'priyodeal-invoice-${inv.invoiceNo}',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('PDF তৈরি করা যায়নি: $e'),
+        backgroundColor: PartnerTheme.dangerRose));
+    }
   }
 
   void _printInvoice() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('প্রিন্টারের সংযোগ এখনো আসেনি (API pending)'),
+        content: Text('প্রিন্ট করতে PDF বাটনে চাপ দিয়ে প্রিন্টার অ্যাপ বাছুন'),
         backgroundColor: PartnerTheme.primaryBlue,
       ),
     );
@@ -151,20 +174,22 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final inv = widget.invoice;
+    // Items from the real order: prefer this invoice's items, else
+    // the matching order from the API cache. Never invent lines.
+    final cached = PartnerFinanceService.invoices
+        .where((i) => i.invoiceNo == widget.invoice.invoiceNo)
+        .firstOrNull;
+    final inv = (widget.invoice.items.isEmpty &&
+            cached != null &&
+            cached.items.isNotEmpty)
+        ? cached
+        : widget.invoice;
     final shopName = PartnerFinanceService.activeOutletName.split(' (').first;
-    final items = inv.items.isNotEmpty
-        ? inv.items
-        : [
-            {
-              'name': 'পণ্য বিক্রয়',
-              'price': inv.subtotal,
-              'qty': 1.0,
-            }
-          ];
+    final items = inv.items;
 
     final isHalfA4 = _paperSize == 'half_a4';
-    final hasExtraLines = inv.discount > 0 || inv.deliveryCharge > 0;
+    final hasExtraLines =
+        inv.discount > 0 || inv.deliveryCharge > 0 || inv.vatAmount > 0;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9),
@@ -351,7 +376,7 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('${it['name']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                                    Text(it['size'] != null ? '${it['name']} (সাইজ ${it['size']})' : '${it['name']}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
                                     Text(
                                       PartnerFinanceService.formatTaka(price),
                                       style: const TextStyle(fontSize: 10, color: Color(0xFF94A3B8)),
@@ -393,6 +418,8 @@ class _InvoiceVoucherScreenState extends State<InvoiceVoucherScreen> {
                               _summaryRow('ছাড়', '-${PartnerFinanceService.formatTaka(inv.discount)}', valCol: const Color(0xFF059669)),
                             if (InvoiceSettings.showDeliveryCharge && inv.deliveryCharge > 0)
                               _summaryRow('ডেলিভারি চার্জ', '+${PartnerFinanceService.formatTaka(inv.deliveryCharge)}'),
+                            if (inv.vatAmount > 0)
+                              _summaryRow('ভ্যাট (VAT)', '+${PartnerFinanceService.formatTaka(inv.vatAmount)}'),
                             if (hasExtraLines)
                               const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 6),

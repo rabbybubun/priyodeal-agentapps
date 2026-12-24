@@ -93,8 +93,10 @@ class AllModulesScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'PriyoDeal Merchant ERP',
+                      Text(
+                        AuthService.isPersonalAccount
+                            ? 'PriyoDeal'
+                            : 'PriyoDeal Merchant ERP',
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w900,
@@ -102,7 +104,9 @@ class AllModulesScreen extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${PartnerFinanceService.activeOutletName} • সব ১৮+ মডিউল',
+                        AuthService.isPersonalAccount
+                            ? 'ব্যক্তিগত হিসাব-নিকাশ'
+                            : '${PartnerFinanceService.activeOutletName} • সব ১৮+ মডিউল',
                         style: const TextStyle(
                           color: Color(0xFFE0E7FF),
                           fontSize: 11,
@@ -281,94 +285,40 @@ class AllModulesScreen extends StatelessWidget {
               },
               feature: 'sync',
             ),
-            _ModItem(
-              Icons.storefront_rounded,
-              'ব্যবসার প্রোফাইল',
-              PartnerTheme.primaryIndigo,
-              () {
-                final account = AuthService.cachedAccount;
-                if (account == null) return;
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => BusinessProfileScreen(account: account),
-                  ),
-                );
-              },
-            ),
-            _ModItem(
-              Icons.handshake_rounded,
-              'পার্টনার আবেদন',
-              PartnerTheme.primaryEmerald,
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const PartnerApplicationScreen(),
-                ),
-              ),
-            ),
-            _ModItem(
-              Icons.savings_rounded,
-              'ব্যক্তিগত বাজেট',
-              PartnerTheme.accentTeal,
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const PersonalBudgetScreen(),
-                ),
-              ),
-            ),
-            _ModItem(
-              Icons.local_offer_rounded,
-              'পার্সোনাল ডিল ও সার্ভিস',
-              PartnerTheme.warningAmber,
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const PersonalDealsTabScreen(),
-                ),
-              ),
-            ),
-            _ModItem(
-              Icons.trending_up_rounded,
-              'লাভ-লোকসান রিপোর্ট',
-              PartnerTheme.primaryIndigo,
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const ProfitLossReportScreen(),
-                ),
-              ),
-            ),
-            _ModItem(
-              Icons.receipt_long_rounded,
-              'বিক্রয় লেজার',
-              PartnerTheme.primaryEmerald,
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SalesLedgerScreen(),
-                ),
-              ),
-            ),
-            _ModItem(
-              Icons.badge_rounded,
-              'কর্মচারী রিপোর্ট',
-              const Color(0xFF475569),
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const StaffReportScreen(),
-                ),
-              ),
-            ),
-            _ModItem(
-              Icons.admin_panel_settings_rounded,
-              'Super Admin Structure',
-              PartnerTheme.navyBlue,
-              () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => const SuperAdminStructureScreen(),
-                ),
-              ),
-            ),
+            _ModItem(Icons.storefront_rounded, 'ব্যবসার প্রোফাইল', PartnerTheme.primaryIndigo, () { final account = AuthService.cachedAccount; if (account == null) return; Navigator.of(context).push(MaterialPageRoute(builder: (_) => BusinessProfileScreen(account: account))); }),
+            _ModItem(Icons.handshake_rounded, 'পার্টনার আবেদন', PartnerTheme.primaryEmerald, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PartnerApplicationScreen()))),
+            _ModItem(Icons.savings_rounded, 'ব্যক্তিগত বাজেট', PartnerTheme.accentTeal, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PersonalBudgetScreen()))),
+            _ModItem(Icons.local_offer_rounded, 'পার্সোনাল ডিল ও সার্ভিস', PartnerTheme.warningAmber, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PersonalDealsTabScreen()))),
+            _ModItem(Icons.trending_up_rounded, 'লাভ-লোকসান রিপোর্ট', PartnerTheme.primaryIndigo, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfitLossReportScreen()))),
+            _ModItem(Icons.receipt_long_rounded, 'বিক্রয় লেজার', PartnerTheme.primaryEmerald, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SalesLedgerScreen()))),
+            _ModItem(Icons.badge_rounded, 'কর্মচারী রিপোর্ট', const Color(0xFF475569), () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StaffReportScreen()))),
+            _ModItem(Icons.admin_panel_settings_rounded, 'Super Admin Structure', PartnerTheme.navyBlue, () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SuperAdminStructureScreen()))),
           ]),
         ],
       ),
     );
+  }
+
+  /// Personal account: only personal-accounting modules. Business:
+  /// existing business-category feature gating, unchanged.
+  static const _personalFeatures = <String>{
+    'ledger',
+    'expense',
+    'cash_close',
+    'reports',
+    'accounts',
+    'cashbook',
+    'sync',
+  };
+
+  bool _isVisible(_ModItem m) {
+    if (AuthService.isPersonalAccount) {
+      return _personalFeatures.contains(m.feature);
+    }
+    final features = AuthService.cachedAccount?.features ?? const <String>{};
+    return BusinessCategoryService.isTileVisible(features, [
+      if (m.feature != null) m.feature!,
+    ]);
   }
 
   Widget _section(
@@ -378,14 +328,7 @@ class AllModulesScreen extends StatelessWidget {
     Color border,
     List<_ModItem> items,
   ) {
-    final features = AuthService.cachedAccount?.features ?? const <String>{};
-    final visible = items
-        .where(
-          (m) => BusinessCategoryService.isTileVisible(features, [
-            if (m.feature != null) m.feature!,
-          ]),
-        )
-        .toList();
+    final visible = items.where(_isVisible).toList();
     if (visible.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -408,15 +351,7 @@ class AllModulesScreen extends StatelessWidget {
   }
 
   Widget _moduleGrid(Color bg, Color border, List<_ModItem> allItems) {
-    // Minimal feature gating from the account's business category.
-    final features = AuthService.cachedAccount?.features ?? const <String>{};
-    final items = allItems
-        .where(
-          (m) => BusinessCategoryService.isTileVisible(features, [
-            if (m.feature != null) m.feature!,
-          ]),
-        )
-        .toList();
+    final items = allItems.where(_isVisible).toList();
     if (items.isEmpty) return const SizedBox.shrink();
     return Container(
       padding: const EdgeInsets.all(10),
