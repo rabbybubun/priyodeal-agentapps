@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'admin_sync_screen.dart';
 
 /// Super Admin structure from Rabby's PriyoDeal admin-panel document.
 /// Status reflects what exists in the PHP admin (priyodeal-admin) today:
@@ -104,6 +105,19 @@ class SuperAdminStructureScreen extends StatelessWidget {
                 fontSize: 14,
                 height: 1.5,
               ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.sync_rounded),
+              title: const Text('Admin Live Sync',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text(
+                  'Banner, Coupon, FAQ, Property, Tour, Booking, Referral — admin theke live'),
+              trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => const AdminSyncScreen())),
             ),
           ),
           const SizedBox(height: 8),
